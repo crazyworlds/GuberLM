@@ -1141,7 +1141,22 @@ function app(){
       if(!this.pullModelName || this.pullRunning) return;
       this.pullRunning = true; this.pullReport = (window.trText ? window.trText("Avvio pull...\n") : "Avvio pull...\n");
       const out = [];
-      const pushReport = () => { this.pullReport = out.join("\n"); };
+      const MAX_REPORT_LINES = 500;
+      let reportTimer = null;
+      const flushReport = () => {
+        reportTimer = null;
+        if(out.length > MAX_REPORT_LINES) out.splice(0, out.length - MAX_REPORT_LINES);
+        this.pullReport = out.join("\n");
+      };
+      // Batch report DOM updates: during large pulls Ollama emits many progress
+      // lines per second and re-rendering on each one freezes the interface.
+      const pushReport = () => {
+        if(reportTimer === null) reportTimer = setTimeout(flushReport, 150);
+      };
+      const pushReportNow = () => {
+        if(reportTimer !== null){ clearTimeout(reportTimer); reportTimer = null; }
+        flushReport();
+      };
       try{
         const body = {
           model: this.pullModelName,
@@ -1156,7 +1171,7 @@ function app(){
         const r = await fetch("/api/models/pull",{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
         if(!r.body){
           const t = await r.text();
-          this.pullReport = t; this.pullRunning = false; return;
+          out.push(t); pushReportNow(); this.pullRunning = false; return;
         }
         const reader = r.body.getReader(); const dec = new TextDecoder();
         let buf = "";
@@ -1171,6 +1186,7 @@ function app(){
             if(item.reason) line += " — " + item.reason;
             if(item.error) line += " — " + item.error;
             out.push(line);
+            pushReport();
           } else if(item.event === "end"){
             const s = item.summary || {};
             out.push("");
@@ -1184,8 +1200,8 @@ function app(){
               if(n.error) line += " — " + n.error;
               out.push(line);
             });
+            pushReportNow();
           }
-          pushReport();
         };
         while(true){
           const {done, value} = await reader.read();
@@ -1196,8 +1212,9 @@ function app(){
           for(const p of parts) handleEvent(p);
         }
         if(buf.trim()) handleEvent(buf);
+        pushReportNow();
         this.load();
-      }catch(e){ out.push(String(e.message || e)); pushReport(); }
+      }catch(e){ out.push(String(e.message || e)); pushReportNow(); }
       finally { this.pullRunning = false; }
     },
     deleteModel(name){

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import time
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
@@ -10,6 +11,12 @@ from .. import database, node_metrics, ollama_client, smart_pull, settings
 from .. import deps
 
 router = APIRouter()
+
+# Ollama emits a progress line for every chunk transferred. Forwarding all of
+# them floods the SSE stream and the browser during large pulls, so keep only
+# the latest progress line per node at this interval (status transitions are
+# still emitted immediately).
+PULL_PROGRESS_MIN_INTERVAL = 0.5
 
 
 # ---------- /api/tags ----------
@@ -228,14 +235,22 @@ async def api_models_pull(request: Request):
             await queue.put(starting_event)
             client = deps.client_for(app, node)
             try:
+                last_key = None
+                last_emit = 0.0
                 async for line in ollama_client.pull_lines(client, model):
                     status = line.get("status") or "progress"
+                    if line.get("error"):
+                        raise RuntimeError(line["error"])
+                    key = (status, line.get("digest"))
+                    now = time.monotonic()
+                    if key == last_key and now - last_emit < PULL_PROGRESS_MIN_INTERVAL:
+                        continue
+                    last_key = key
+                    last_emit = now
                     await queue.put({"event": "progress", "node": node["name"], "node_id": node_id,
                                      "status": status, "model": model,
                                      "completed": line.get("completed"), "total": line.get("total"),
                                      "digest": line.get("digest")})
-                    if line.get("error"):
-                        raise RuntimeError(line["error"])
                 results["ok"] += 1
                 done_entry = {
                     "node": node["name"], "node_id": node_id, "ok": True,
