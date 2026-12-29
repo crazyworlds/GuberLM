@@ -14,6 +14,30 @@
 > [!WARNING]
 > **Before exposing GuberLM beyond `127.0.0.1`:** enable inbound authentication (`GUBERLM_API_KEY`) and upstream node TLS verification (`OLLAMA_TLS_VERIFY=true`). By default authentication is disabled and node TLS verification is off: this is acceptable for a trusted homelab/LAN, but unsafe for public or untrusted networks. See [Configuration](#configuration).
 
+## Screenshots
+
+The screenshots below use **demo / fictional data** (fake nodes, models and metrics) and only illustrate the dashboard.
+
+<p align="center">
+  <img src="snapshot/live.png" width="900" alt="GuberLM dashboard — Live view with nodes, active requests, throughput and recent activity (demo data)">
+</p>
+<p align="center"><em>Live view: online nodes, window requests, tokens, VRAM, recent activity and in-progress requests.</em></p>
+
+<p align="center">
+  <img src="snapshot/History.png" width="900" alt="GuberLM dashboard — History view with usage summary, node uptime, top models and recent requests (demo data)">
+</p>
+<p align="center"><em>History view: usage summary, node status history, top models and last 100 requests.</em></p>
+
+<p align="center">
+  <img src="snapshot/configuration.png" width="900" alt="GuberLM Configuration tab with nodes, model catalog and client endpoints (demo data)">
+</p>
+<p align="center"><em>Configuration: Ollama nodes, cluster model catalog and client endpoints.</em></p>
+
+<p align="center">
+  <img src="snapshot/settings.png" width="900" alt="GuberLM Settings tab with general and tuning parameters (demo data)">
+</p>
+<p align="center"><em>Settings: general and tuning parameters, applied at runtime.</em></p>
+
 ## Local quick start
 
 ```bash

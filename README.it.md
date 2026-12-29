@@ -14,6 +14,30 @@
 > [!WARNING]
 > **Prima di esporre GuberLM oltre `127.0.0.1`:** abilitare l'autenticazione in ingresso (`GUBERLM_API_KEY`) e la verifica TLS verso i nodi upstream (`OLLAMA_TLS_VERIFY=true`). Di default l'autenticazione è disabilitata e la verifica TLS dei nodi è spenta: accettabile in un homelab/LAN fidato, non su reti pubbliche o non fidate. Vedi [Configurazione](#configurazione).
 
+## Schermate
+
+Le schermate qui sotto usano **dati demo / fittizi** (nodi, modelli e metriche inventati) e servono solo a illustrare la dashboard.
+
+<p align="center">
+  <img src="snapshot/live.png" width="900" alt="Dashboard GuberLM — vista Live con nodi, richieste attive, throughput e attività recente (dati demo)">
+</p>
+<p align="center"><em>Vista Live: nodi online, richieste nella finestra, token, VRAM, attività recente e richieste in corso.</em></p>
+
+<p align="center">
+  <img src="snapshot/History.png" width="900" alt="Dashboard GuberLM — vista Storico con riepilogo uso, uptime nodi, top modelli e richieste recenti (dati demo)">
+</p>
+<p align="center"><em>Vista Storico: riepilogo uso, storico stato nodi, top modelli e ultime 100 richieste.</em></p>
+
+<p align="center">
+  <img src="snapshot/configuration.png" width="900" alt="Scheda Configurazione di GuberLM con nodi, catalogo modelli ed endpoint client (dati demo)">
+</p>
+<p align="center"><em>Configurazione: nodi Ollama, catalogo modelli del cluster ed endpoint per i client.</em></p>
+
+<p align="center">
+  <img src="snapshot/settings.png" width="900" alt="Scheda Impostazioni di GuberLM con parametri generali e di tuning (dati demo)">
+</p>
+<p align="center"><em>Impostazioni: parametri generali e di tuning, applicati a runtime.</em></p>
+
 ## Avvio locale
 
 ```bash
