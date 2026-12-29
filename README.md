@@ -1,12 +1,15 @@
-# GuberLM
+<p align="center">
+  <img src="app/static/logo.svg" width="360" height="80" alt="GuberLM - AI Gateway & Router">
+</p>
 
-<img src="app/static/logo.svg" width="270" height="60" alt="GuberLM - AI Gateway & Router">
+<h1 align="center">GuberLM</h1>
 
-*English | [Italiano](README.it.md)*
+<p align="center"><em>English | <a href="README.it.md">Italiano</a></em></p>
 
-**GuberLM — Orchestrator and load balancer for multi-node Ollama clusters with unified Ollama, OpenAI, and Anthropic APIs.**
-
-Includes an integrated dashboard (Live and History views), SQLite state and YAML import.
+<p align="center">
+  <strong>GuberLM — Orchestrator and load balancer for multi-node Ollama clusters with unified Ollama, OpenAI, and Anthropic APIs.</strong><br>
+  Includes an integrated dashboard (Live and History views), SQLite state and YAML import.
+</p>
 
 > [!WARNING]
 > **Before exposing GuberLM beyond `127.0.0.1`:** enable inbound authentication (`GUBERLM_API_KEY`) and upstream node TLS verification (`OLLAMA_TLS_VERIFY=true`). By default authentication is disabled and node TLS verification is off: this is acceptable for a trusted homelab/LAN, but unsafe for public or untrusted networks. See [Configuration](#configuration).

@@ -1,12 +1,15 @@
-# GuberLM
+<p align="center">
+  <img src="app/static/logo.svg" width="360" height="80" alt="GuberLM - AI Gateway & Router">
+</p>
 
-<img src="app/static/logo.svg" width="270" height="60" alt="GuberLM - AI Gateway & Router">
+<h1 align="center">GuberLM</h1>
 
-*[English](README.md) | Italiano*
+<p align="center"><em><a href="README.md">English</a> | Italiano</em></p>
 
-**GuberLM — Orchestratore e load balancer per cluster Ollama multi-nodo con API Ollama, OpenAI e Anthropic unificate.**
-
-Include dashboard integrata (vista Live e Storico), stato SQLite e import YAML.
+<p align="center">
+  <strong>GuberLM — Orchestratore e load balancer per cluster Ollama multi-nodo con API Ollama, OpenAI e Anthropic unificate.</strong><br>
+  Include dashboard integrata (vista Live e Storico), stato SQLite e import YAML.
+</p>
 
 > [!WARNING]
 > **Prima di esporre GuberLM oltre `127.0.0.1`:** abilitare l'autenticazione in ingresso (`GUBERLM_API_KEY`) e la verifica TLS verso i nodi upstream (`OLLAMA_TLS_VERIFY=true`). Di default l'autenticazione è disabilitata e la verifica TLS dei nodi è spenta: accettabile in un homelab/LAN fidato, non su reti pubbliche o non fidate. Vedi [Configurazione](#configurazione).
