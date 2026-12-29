@@ -1,0 +1,12 @@
+firebase-debug.log
+.kilo/
+.codebase-memory/
+__pycache__/
+*.pyc
+.git/
+.pytest_cache/
+tests/
+data/
+*.db
+*.db-shm
+*.db-wal

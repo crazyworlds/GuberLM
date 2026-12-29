@@ -1,0 +1,22 @@
+name: ollabrain
+services:
+  ollabrain:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${OLLABRAIN_BIND:-127.0.0.1}:${OLLABRAIN_PORT:-8000}:8000"
+    environment:
+      - DATA_DIR=/app/data
+      - HOST=0.0.0.0
+      - PORT=8000
+      - OLLABRAIN_API_KEY=${OLLABRAIN_API_KEY:-}
+      - OLLAMA_TLS_VERIFY=${OLLAMA_TLS_VERIFY:-false}
+    volumes:
+      - data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+volumes:
+  data:

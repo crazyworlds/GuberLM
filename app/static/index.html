@@ -1,0 +1,1705 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OllamaBrain</title>
+<link rel="icon" type="image/svg+xml" href="/static/logo.svg">
+<script src="/static/tailwind.min.js"></script>
+<script defer src="/static/alpine.min.js"></script>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body x-data="app()" x-init="initUI()">
+
+<!-- ================= TOP BAR ================= -->
+<header class="topbar">
+  <div class="max-w-[1500px] mx-auto px-4 py-3 flex flex-wrap items-center gap-3">
+    <div class="flex items-center gap-3">
+      <img src="/static/logo.svg" alt="OllamaBrain logo" class="brand-logo" width="42" height="42"/>
+      <div>
+        <div class="brand-text">Ollama<span>Brain</span></div>
+        <div class="text-[10px] uppercase tracking-[.16em] text-slate-500">Cluster orchestrator</div>
+      </div>
+    </div>
+
+    <div class="tab-wrap ml-1">
+      <button class="tab-btn" :class="tab==='live' ? 'active' : ''" @click="switchTab('live')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
+        Live
+      </button>
+      <button class="tab-btn" :class="tab==='storico' ? 'active' : ''" @click="switchTab('storico')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+        Storico
+      </button>
+      <button class="tab-btn" :class="tab==='config' ? 'active' : ''" @click="switchTab('config')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        Configurazione
+      </button>
+      <button class="tab-btn" :class="tab==='settings' ? 'active' : ''" @click="switchTab('settings')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path></svg>
+        Impostazioni
+      </button>
+    </div>
+
+    <div class="ml-auto flex items-center gap-2">
+      <div class="flex items-center gap-1.5" x-show="statusBadge.offline_nodes || statusBadge.quarantined_nodes || statusBadge.alerts_last_hour" x-cloak>
+        <button type="button" class="status-pill status-pill-bad" x-show="statusBadge.offline_nodes" @click="switchTab('live')" :title="'Vai alla vista Live: ' + statusBadge.offline_nodes + ' nodi offline'">
+          <span class="dot dot-off" style="width:6px;height:6px"></span>
+          <span x-text="statusBadge.offline_nodes + ' offline'"></span>
+        </button>
+        <button type="button" class="status-pill status-pill-warn" x-show="statusBadge.quarantined_nodes" @click="switchTab('live')" :title="'Vai alla vista Live: ' + statusBadge.quarantined_nodes + ' nodi in quarantena'">
+          <span x-text="statusBadge.quarantined_nodes + ' in quarantena'"></span>
+        </button>
+        <button type="button" class="status-pill status-pill-warn" x-show="statusBadge.alerts_last_hour" @click="switchTab('storico')" :title="'Vai alla vista Storico: avvisi del filtro risposte (ultima ora)'">
+          <span x-text="statusBadge.alerts_last_hour + ' alert 1h'"></span>
+        </button>
+      </div>
+      <span class="hidden lg:inline-flex items-center gap-2 text-[11px] text-slate-500 mr-1">
+        <span class="dot dot-on" style="width:6px;height:6px"></span>
+        aggiornato <span class="mono text-slate-400" x-text="lastRefresh">--</span>
+      </span>
+      <button @click="openPlayground()" class="btn btn-sm" title="Invia un prompt di test al cluster e verifica il routing">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14l11-7z"></path></svg>
+        Test
+      </button>
+      <button @click="openClientApiKeyModal()" class="btn btn-sm" title="Imposta la API key di OllamaBrain in questo browser">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg>
+        API Key
+      </button>
+      <button @click="load()" class="btn btn-sm" title="Aggiorna dati">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><path d="M21 3v6h-6"></path></svg>
+        Aggiorna
+      </button>
+      <button @click="openImport()" class="btn btn-sm" title="Importa configurazione YAML di Olla o backup OllamaBrain (file o testo)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="M17 8l-5-5-5 5"></path><path d="M12 3v12"></path></svg>
+        Importa YAML/Olla
+      </button>
+      <button @click="openExport()" class="btn btn-sm" title="Scarica backup YAML dei nodi (con opzione API key)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="M7 10l5 5 5-5"></path><path d="M12 15V3"></path></svg>
+        Esporta YAML
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="page">
+
+<!-- ================= LIVE ================= -->
+<div x-show="tab==='live'" class="space-y-5">
+  <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+    <span class="badge badge-ok"><span class="dot dot-on"></span> live</span>
+    <span class="section-kicker !text-[10px] ml-1">Finestra</span>
+    <template x-for="w in liveWindowOptions" :key="'lw' + w.seconds">
+      <button class="range-btn" :class="liveWindowSeconds === w.seconds ? 'active' : ''" @click="setLiveWindow(w.seconds)" x-text="w.label"></button>
+    </template>
+    <span class="section-kicker !text-[10px] ml-2">Refresh</span>
+    <template x-for="r in liveRefreshOptions" :key="'lr' + r.seconds">
+      <button class="range-btn" :class="liveRefreshSeconds === r.seconds ? 'active' : ''"
+              :disabled="r.seconds === 60 && liveWindowSeconds < 60"
+              :title="(r.seconds === 60 && liveWindowSeconds < 60) ? 'Non selezionabile con finestra inferiore a 1 minuto' : 'Intervallo di aggiornamento automatico'"
+              @click="setLiveRefresh(r.seconds)" x-text="r.label"></button>
+    </template>
+    <span class="ml-auto">aggiornamento <span class="mono text-slate-300" x-text="refreshLabel(liveRefreshSeconds)"></span> · ultimo <span class="mono text-slate-300" x-text="lastRefresh">--</span></span>
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+    <div class="kpi kpi-blue">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div class="kpi-label">Richieste attive</div>
+          <div class="kpi-value" x-text="live.summary.active_requests != null ? live.summary.active_requests : 0">0</div>
+          <div class="kpi-sub" x-text="'in elaborazione ora · picco ' + (live.summary.in_flight_peak || 0) + ' · media ' + (live.summary.in_flight_avg != null ? live.summary.in_flight_avg.toFixed(1) : '0.0') + ' nella finestra'">in elaborazione ora</div>
+        </div>
+        <div class="icon-chip icon-blue">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
+        </div>
+      </div>
+    </div>
+    <div class="kpi kpi-emerald">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div class="kpi-label">Nodi online</div>
+          <div class="kpi-value" x-text="live.summary.online_nodes != null ? live.summary.online_nodes : 0">0</div>
+          <div class="kpi-sub" x-text="(live.summary.offline_nodes != null ? live.summary.offline_nodes : 0) + ' offline / ' + (live.summary.total_nodes != null ? live.summary.total_nodes : 0) + ' totali'">0</div>
+        </div>
+        <div class="icon-chip icon-emerald">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="7" rx="2"></rect><rect x="2" y="14" width="20" height="7" rx="2"></rect><path d="M6 6.5h.01M6 17.5h.01"></path></svg>
+        </div>
+      </div>
+    </div>
+    <div class="kpi kpi-violet">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div class="kpi-label">Richieste finestra</div>
+          <div class="kpi-value" x-text="live.summary.requests != null ? live.summary.requests : 0">0</div>
+          <div class="kpi-sub" x-text="fmtPct(live.summary.success_rate) + ' ok · ' + (live.summary.ok || 0) + '/' + (live.summary.fail || 0)">—</div>
+        </div>
+        <div class="icon-chip icon-violet">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"></path><path d="M18 20V4"></path><path d="M6 20v-4"></path></svg>
+        </div>
+      </div>
+    </div>
+    <div class="kpi kpi-cyan">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div class="kpi-label">Token generati</div>
+          <div class="kpi-value" x-text="fmtNum(live.summary.completion_tokens)">0</div>
+          <div class="kpi-sub" x-text="'prompt ' + fmtNum(live.summary.prompt_tokens) + ' · ' + (live.summary.tokens_per_sec != null ? live.summary.tokens_per_sec.toFixed(1) + ' tok/s' : '— tok/s')">—</div>
+        </div>
+        <div class="icon-chip icon-cyan">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3"></path><path d="M9 20h6"></path><path d="M12 4v16"></path></svg>
+        </div>
+      </div>
+    </div>
+    <div class="kpi kpi-emerald">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div class="kpi-label">Modelli in VRAM</div>
+          <div class="kpi-value" x-text="live.summary.unique_models_in_vram != null ? live.summary.unique_models_in_vram : 0">0</div>
+          <div class="kpi-sub" x-text="(live.summary.total_loaded_instances != null ? live.summary.total_loaded_instances : 0) + ' istanze caricate'"></div>
+        </div>
+        <div class="icon-chip icon-emerald">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 4.9V17L12 22l-9-5.1V6.9L12 2z"></path><path d="M12 22V12"></path><path d="M21 6.9L12 12 3 6.9"></path></svg>
+        </div>
+      </div>
+    </div>
+    <div class="kpi kpi-blue">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div class="kpi-label">VRAM totale</div>
+          <div class="kpi-value mono !text-2xl" x-text="live.summary.total_vram_bytes ? formatSize(live.summary.total_vram_bytes) : '0 B'">0 B</div>
+          <div class="kpi-sub">memoria occupata dal cluster</div>
+        </div>
+        <div class="icon-chip icon-blue">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"></path><path d="M9 9h6v6H9z"></path><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"></path></svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+    <div class="card xl:col-span-2">
+      <div class="flex items-start justify-between gap-3 mb-2">
+        <div class="flex items-center gap-3">
+          <button type="button" class="collapse-chevron" :class="!isCollapsed('live-activity') ? 'open' : ''" @click="toggleSection('live-activity')" :aria-expanded="!isCollapsed('live-activity')" title="Espandi/comprimi">▸</button>
+          <div class="icon-chip icon-blue">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"></path><path d="M7 14l4-4 3 3 5-6"></path></svg>
+          </div>
+          <div>
+            <h2 class="card-title">Attività ultimi <span x-text="windowLabel(live.window_seconds || 30)"></span></h2>
+            <div class="card-sub" x-text="liveChartDesc()"></div>
+          </div>
+        </div>
+        <div class="text-right text-[11px] text-slate-500 space-y-0.5">
+          <div>latenza <span class="mono text-slate-300" x-text="formatMs(live.summary.avg_latency_ms)"></span> · TTFT <span class="mono text-slate-300" x-text="formatMs(live.summary.avg_ttft_ms)"></span></div>
+          <div>concorrenza picco <span class="mono text-slate-300" x-text="live.summary.in_flight_peak || 0"></span> · avviate <span class="mono text-slate-300" x-text="live.summary.started_requests || 0"></span></div>
+          <div>failover <span class="mono text-slate-300" x-text="live.summary.failovers || 0"></span></div>
+        </div>
+      </div>
+      <div x-show="!isCollapsed('live-activity')">
+        <div class="flex flex-wrap items-center gap-2 mb-2">
+          <span class="filter-label">Vista grafico</span>
+          <template x-for="opt in chartMetricOptions" :key="'lcm' + opt.key">
+            <button type="button" class="range-btn" :class="liveChartMetric === opt.key ? 'active' : ''" @click="setChartMetric('live', opt.key)" x-text="opt.label"></button>
+          </template>
+        </div>
+        <div class="chart-wrap">
+          <div class="chart-yaxis">
+            <span x-text="chartAxisLabel(liveChartMax, liveChartMetric)"></span>
+            <span>0</span>
+          </div>
+          <div class="chart-bars">
+            <template x-for="(b, i) of (live.timeline || [])" :key="'lt' + i">
+              <div class="chart-col" @mouseenter="showChartTip($event, b, liveChartMetric)" @mousemove="showChartTip($event, b, liveChartMetric)" @mouseleave="hideChartTip()">
+                <template x-if="liveChartMetric === 'requests'">
+                  <div class="w-full h-full flex flex-col justify-end gap-px">
+                    <div class="chart-bar-fail" :style="'height:' + seriesHeight(b.fail, liveChartMax) + 'px'"></div>
+                    <div class="chart-bar-ok" :style="'height:' + seriesHeight(b.ok, liveChartMax) + 'px'"></div>
+                    <div class="chart-empty" :style="'height:' + (b.requests ? 0 : 2) + 'px'"></div>
+                  </div>
+                </template>
+                <template x-if="liveChartMetric !== 'requests'">
+                  <div class="w-full h-full flex flex-col justify-end">
+                    <div :class="liveChartMetric === 'tps' ? 'chart-bar-tps' : 'chart-bar-lat'" :style="'height:' + chartHeight(b, liveChartMetric, liveChartMax) + 'px'"></div>
+                  </div>
+                </template>
+              </div>
+            </template>
+          </div>
+        </div>
+        <div class="flex justify-between text-[10px] text-slate-600 mono mt-1 pl-[50px]">
+          <span x-text="live.timeline && live.timeline.length ? fmtTime(live.timeline[0].ts) : ''"></span>
+          <span x-text="live.generated_at ? fmtTime(live.generated_at) : ''"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="flex items-center gap-3" :class="!isCollapsed('live-active') ? 'mb-3' : ''">
+        <button type="button" class="collapse-chevron" :class="!isCollapsed('live-active') ? 'open' : ''" @click="toggleSection('live-active')" :aria-expanded="!isCollapsed('live-active')" title="Espandi/comprimi">▸</button>
+        <div class="icon-chip icon-emerald">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
+        </div>
+        <div>
+          <h2 class="card-title">In corso ora</h2>
+          <div class="card-sub"><span x-text="(live.active_requests || []).length"></span> ora · <span x-text="live.summary.started_requests || 0"></span> avviate nella finestra · picco <span x-text="live.summary.in_flight_peak || 0"></span></div>
+        </div>
+      </div>
+      <div x-show="!isCollapsed('live-active')" class="max-h-[150px] overflow-y-auto pr-1">
+        <template x-for="a of (live.active_requests || [])" :key="a.id">
+          <div class="flex items-center justify-between gap-2 py-2 border-b border-white/[.06] last:border-0">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="badge badge-warn" x-text="a.stream ? 'stream' : 'sync'"></span>
+                <span class="mono text-slate-200 text-xs truncate" x-text="a.model"></span>
+              </div>
+              <div class="text-[10px] text-slate-500 mono truncate" x-text="a.endpoint + ' · ' + (a.node_name || 'selezione nodo...') + (a.attempt > 1 ? ' · tentativo ' + a.attempt : '')"></div>
+            </div>
+            <span class="mono text-slate-300 text-xs whitespace-nowrap" x-text="formatMs(a.elapsed_ms)"></span>
+          </div>
+        </template>
+        <div x-show="!(live.active_requests || []).length" class="text-xs text-slate-500 py-6 text-center">Nessuna richiesta in corso adesso.<br><span class="text-[10px]">Nella finestra: <span x-text="live.summary.started_requests || 0"></span> avviate, picco <span x-text="live.summary.in_flight_peak || 0"></span>.</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" :class="(live.alerts || []).length ? 'border-amber-500/30' : ''">
+    <div class="flex items-center gap-3" :class="!isCollapsed('live-alerts') ? 'mb-3' : ''">
+      <button type="button" class="collapse-chevron" :class="!isCollapsed('live-alerts') ? 'open' : ''" @click="toggleSection('live-alerts')" :aria-expanded="!isCollapsed('live-alerts')" title="Espandi/comprimi">▸</button>
+      <div class="icon-chip" style="background:rgba(245,158,11,.14);color:#fbbf24">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"></path><path d="M12 8v4"></path><path d="M12 15.5h.01"></path></svg>
+      </div>
+      <div>
+        <h2 class="card-title">Filtro risposte sospette</h2>
+        <div class="card-sub">Attivo: blocca la risposta sospetta, devia su un altro nodo e mette in quarantena il nodo · <span x-text="live.summary.alerts_window || 0"></span> nella finestra (<span x-text="windowLabel(live.window_seconds || 30)"></span>) · ultimi <span x-text="(live.alerts || []).length"></span> avvisi</div>
+      </div>
+    </div>
+    <div x-show="!isCollapsed('live-alerts')">
+      <div class="overflow-x-auto" x-show="(live.alerts || []).length">
+        <table class="text-xs">
+          <thead><tr><th>Ora</th><th>Nodo</th><th>Modello</th><th>Endpoint</th><th>Marker</th><th>Estratto</th></tr></thead>
+          <tbody>
+            <template x-for="a of (live.alerts || [])" :key="'la' + a.id">
+              <tr>
+                <td class="mono text-slate-400 whitespace-nowrap" x-text="fmtDateTime(a.ts)"></td>
+                <td class="mono text-slate-200" x-text="a.node_name || a.node_id || '—'"></td>
+                <td class="mono text-slate-300" x-text="a.model || '—'"></td>
+                <td class="mono text-slate-400" x-text="a.endpoint || '—'"></td>
+                <td>
+                  <template x-for="(mk, mi) of (a.marker_labels || [])" :key="'lam' + a.id + mi">
+                    <span class="badge badge-warn mr-1 mb-1" x-text="mk"></span>
+                  </template>
+                </td>
+                <td class="mono text-slate-400 truncate max-w-[360px]" :title="a.snippet || ''">
+                  <span x-text="a.snippet || '—'"></span>
+                  <button x-show="a.snippet" type="button" class="copy-btn" @click="copyText(a.snippet, 'estratto')" title="Copia estratto">⧉</button>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+      <div x-show="!(live.alerts || []).length" class="text-xs text-slate-500 py-3 text-center">Nessun contenuto sospetto intercettato.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="flex items-center gap-3" :class="!isCollapsed('live-nodes') ? 'mb-3' : ''">
+      <button type="button" class="collapse-chevron" :class="!isCollapsed('live-nodes') ? 'open' : ''" @click="toggleSection('live-nodes')" :aria-expanded="!isCollapsed('live-nodes')" title="Espandi/comprimi">▸</button>
+      <div class="icon-chip icon-emerald">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="7" rx="2"></rect><rect x="2" y="14" width="20" height="7" rx="2"></rect><path d="M6 6.5h.01M6 17.5h.01"></path></svg>
+      </div>
+      <div>
+        <h2 class="card-title">Stato nodi in tempo reale</h2>
+        <div class="card-sub">Stato check, carico in corso e utilizzo nella finestra <span x-text="windowLabel(live.window_seconds || 30)"></span></div>
+      </div>
+    </div>
+    <div x-show="!isCollapsed('live-nodes')" class="overflow-x-auto">
+      <table class="text-xs">
+        <thead><tr><th>Nodo</th><th>Stato</th><th>Latenza check</th><th>In corso</th><th>Req finestra</th><th>Successo</th><th>TTFT / latenza</th><th>Tok/s</th><th>Modelli caricati</th><th>Cooldown</th><th>Ultimo errore</th><th>Azioni</th></tr></thead>
+        <tbody>
+          <template x-for="n of (live.nodes || [])" :key="'ln' + n.id">
+            <tr>
+              <td>
+                <div class="flex items-center gap-2">
+                  <span class="dot" :class="n.online ? 'dot-on' : 'dot-off'"></span>
+                  <span class="font-semibold text-slate-200" x-text="n.name"></span>
+                  <span class="badge" :class="n.priority >= 100 ? 'badge-warn' : 'badge-ok'" x-text="'P' + n.priority"></span>
+                </div>
+              </td>
+              <td>
+                <span class="badge" :class="n.online ? 'badge-ok' : 'badge-bad'" x-text="n.online ? 'online' : 'offline'"></span>
+                <span class="badge badge-bad ml-1" x-show="n.quarantined" x-text="'quarantena ' + Math.max(1, Math.ceil((n.quarantine_remaining_s || 0) / 60)) + ' min'"></span>
+                <span class="badge badge-warn ml-1" x-show="n.enabled === false" title="Nodo disabilitato (manutenzione)">manutenzione</span>
+                <div class="text-[10px] text-slate-500 mt-1" x-text="n.last_check_age_s != null ? 'check ' + n.last_check_age_s + 's fa' : 'mai controllato'"></div>
+              </td>
+              <td>
+                <span class="mono text-slate-200" x-text="n.latency_ms != null ? n.latency_ms + ' ms' : '—'"></span>
+                <div class="text-[10px] text-slate-500" x-text="n.check_avg_latency_ms != null ? 'media ' + Math.round(n.check_avg_latency_ms) + ' ms' : ''"></div>
+              </td>
+              <td>
+                <span class="badge" :class="n.active > 0 ? 'badge-warn' : 'badge-ok'" x-text="n.active || 0"></span>
+                <div class="text-[10px] text-slate-500 mt-1" x-text="'picco ' + (n.active_peak || 0)"></div>
+              </td>
+              <td>
+                <span class="mono text-slate-100" x-text="n.requests || 0"></span>
+                <div class="text-[10px] text-slate-500" x-text="(n.ok || 0) + ' ok / ' + (n.fail || 0) + ' fail' + (n.failed_attempts ? ' · ' + n.failed_attempts + ' fail tentativi' : '')"></div>
+              </td>
+              <td>
+                <span class="mono text-slate-100" x-text="fmtPct(n.success_rate)"></span>
+                <div class="text-[10px] text-slate-500" x-text="n.uptime_window_pct != null ? 'check ' + fmtPct(n.uptime_window_pct) : 'nessun check'"></div>
+              </td>
+              <td class="mono text-slate-300">
+                <div x-text="formatMs(n.avg_ttft_ms)"></div>
+                <div class="text-[10px] text-slate-500" x-text="formatMs(n.avg_latency_ms)"></div>
+              </td>
+              <td>
+                <span class="mono text-slate-100" x-text="n.tokens_per_sec != null ? n.tokens_per_sec.toFixed(1) : '—'"></span>
+                <div class="text-[10px] text-slate-500" x-text="fmtNum(n.completion_tokens) + ' tok'"></div>
+              </td>
+              <td>
+                <span class="mono text-slate-200" x-text="(n.loaded_count || 0) + ' / ' + (n.model_count || 0)"></span>
+                <div class="text-[10px] text-slate-500 truncate max-w-[170px]" :title="(n.loaded_models || []).join(', ')" x-text="(n.loaded_models || []).length ? n.loaded_models.join(', ') : 'nessun modello caricato'"></div>
+              </td>
+              <td>
+                <template x-for="m of (n.cooldowns || [])" :key="'cd' + n.id + m">
+                  <span class="badge badge-warn mr-1 mb-1" x-text="m"></span>
+                </template>
+                <span x-show="!(n.cooldowns || []).length" class="text-slate-600">—</span>
+              </td>
+              <td class="mono text-slate-500 truncate max-w-[180px]" :title="n.last_error || ''">
+                <span x-text="n.last_error || '—'"></span>
+                <button x-show="n.last_error" type="button" class="copy-btn" @click="copyText(n.last_error, 'errore')" title="Copia errore">⧉</button>
+              </td>
+              <td class="text-xs whitespace-nowrap">
+                <button type="button" @click="refreshNodeLive(n)" class="link-btn link-blue" title="Ricontrolla ora il nodo">Ricarica</button>
+                <button type="button" x-show="n.quarantined" @click="clearQuarantineLive(n)" class="link-btn link-blue" title="Rilascia la quarantena del nodo">Rilascia</button>
+              </td>
+            </tr>
+          </template>
+          <tr x-show="!(live.nodes || []).length"><td colspan="12" class="text-slate-500 py-6 text-center">Nessun nodo configurato. Vai in Configurazione per aggiungerne uno.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="flex items-center gap-3" :class="!isCollapsed('live-models') ? 'mb-3' : ''">
+      <button type="button" class="collapse-chevron" :class="!isCollapsed('live-models') ? 'open' : ''" @click="toggleSection('live-models')" :aria-expanded="!isCollapsed('live-models')" title="Espandi/comprimi">▸</button>
+      <div class="icon-chip icon-violet">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 4.9V17L12 22l-9-5.1V6.9L12 2z"></path><path d="M12 22V12"></path><path d="M21 6.9L12 12 3 6.9"></path></svg>
+      </div>
+      <div>
+        <h2 class="card-title">Modelli usati nella finestra</h2>
+        <div class="card-sub">Uso per modello negli ultimi <span x-text="windowLabel(live.window_seconds || 30)"></span></div>
+      </div>
+    </div>
+    <div x-show="!isCollapsed('live-models')" class="overflow-x-auto">
+      <table class="text-xs">
+        <thead><tr><th>Modello</th><th>Nodi</th><th>Caricato su</th><th>In corso</th><th>Richieste</th><th>OK / fail</th><th>Successo</th><th>TTFT</th><th>Latenza</th><th>Tok/s</th><th>Token</th></tr></thead>
+        <tbody>
+          <template x-for="m of (live.models || [])" :key="'lm' + m.model">
+            <tr>
+              <td class="mono text-slate-200">
+                <span x-text="m.model"></span>
+                <button type="button" class="copy-btn" @click="copyText(m.model, 'modello')" title="Copia nome modello">⧉</button>
+              </td>
+              <td class="mono text-slate-300" x-text="m.nodes_count"></td>
+              <td class="mono text-slate-300" x-text="m.loaded_nodes"></td>
+              <td><span class="badge" :class="m.active > 0 ? 'badge-warn' : 'badge-ok'" x-text="m.active || 0"></span></td>
+              <td class="mono text-slate-100" x-text="m.requests"></td>
+              <td class="mono text-slate-300" x-text="m.ok + ' / ' + m.fail"></td>
+              <td class="mono text-slate-200" x-text="fmtPct(m.success_rate)"></td>
+              <td class="mono text-slate-300" x-text="formatMs(m.avg_ttft_ms)"></td>
+              <td class="mono text-slate-300" x-text="formatMs(m.avg_latency_ms)"></td>
+              <td class="mono text-slate-300" x-text="m.tokens_per_sec != null ? m.tokens_per_sec.toFixed(1) : '—'"></td>
+              <td class="mono text-slate-300" x-text="fmtNum(m.completion_tokens)"></td>
+            </tr>
+          </template>
+          <tr x-show="!(live.models || []).length"><td colspan="11" class="text-xs text-slate-500 py-6 text-center">Nessuna richiesta completata nella finestra.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="flex items-center gap-3" :class="!isCollapsed('live-requests') ? 'mb-1' : ''">
+      <button type="button" class="collapse-chevron" :class="!isCollapsed('live-requests') ? 'open' : ''" @click="toggleSection('live-requests')" :aria-expanded="!isCollapsed('live-requests')" title="Espandi/comprimi">▸</button>
+      <div class="icon-chip icon-blue">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"></path><path d="M7 14l4-4 3 3 5-6"></path></svg>
+      </div>
+      <div>
+        <h2 class="card-title">Richieste completate nella finestra</h2>
+        <div class="card-sub">Solo richieste concluse negli ultimi <span x-text="windowLabel(live.window_seconds || 30)"></span> · clicca una riga per i tentativi</div>
+      </div>
+    </div>
+    <div x-show="!isCollapsed('live-requests')">
+      <div class="filter-bar mb-2 mt-2">
+        <span class="filter-label">Filtri</span>
+        <select x-model="liveFilterModel" @change="savePrefs()" class="text-xs py-1.5" aria-label="Filtra richieste live per modello">
+          <option value="">Tutti i modelli</option>
+          <template x-for="name in liveRequestModelOptions" :key="'lfm' + name">
+            <option :value="name" x-text="name"></option>
+          </template>
+        </select>
+        <select x-model="liveFilterNode" @change="savePrefs()" class="text-xs py-1.5" aria-label="Filtra richieste live per nodo">
+          <option value="">Tutti i nodi</option>
+          <template x-for="n in (live.nodes || [])" :key="'lfn' + n.id">
+            <option :value="String(n.id)" x-text="n.name"></option>
+          </template>
+        </select>
+        <button type="button" class="range-btn" :class="liveOnlyProblems ? 'active' : ''" @click="toggleLiveOnlyProblems()" title="Mostra solo richieste fallite o con failover">Solo errori / failover</button>
+        <span class="text-[11px] text-slate-500" x-text="filteredLiveRequests.length + ' di ' + (live.recent_requests || []).length"></span>
+      </div>
+      <div class="text-xs overflow-x-auto">
+        <div class="req-grid border-b border-white/10 text-slate-500 uppercase text-[10px] font-bold tracking-wider" style="padding-top:8px;padding-bottom:8px">
+          <div>Ora</div><div>Endpoint</div><div>Modello</div><div>Nodo</div><div>Stato</div><div>Latenza</div><div>TTFT</div><div>Token</div><div>Tentativi</div><div>Errore</div>
+        </div>
+        <template x-for="r of filteredLiveRequests" :key="'lr' + r.id">
+          <div class="border-b border-white/[.06]" :class="(r.attempts > 1 || !r.ok) ? 'bg-amber-500/[.04]' : ''">
+            <div class="req-row" :class="expanded[r.id] ? 'req-row-open' : ''" @click="toggleRow(r)">
+              <div class="mono flex items-center gap-1.5 text-slate-300">
+                <span class="chev" :class="expanded[r.id] ? 'chev-open' : ''">▸</span>
+                <span x-text="fmtTime(r.ts)"></span>
+              </div>
+              <div class="mono text-slate-400" x-text="r.endpoint"></div>
+              <div class="mono text-slate-200 truncate" :title="r.model" x-text="r.model"></div>
+              <div class="mono text-slate-300 truncate" x-text="r.node_name || r.node_id"></div>
+              <div><span class="badge" :class="r.ok ? 'badge-ok' : 'badge-bad'" x-text="r.status_code"></span></div>
+              <div class="mono text-slate-300" x-text="r.latency_ms != null ? r.latency_ms + ' ms' : '—'"></div>
+              <div class="mono text-slate-300" x-text="r.ttft_ms != null ? r.ttft_ms + ' ms' : '—'"></div>
+              <div class="mono text-slate-300" x-text="(r.prompt_tokens != null ? r.prompt_tokens : '—') + ' / ' + (r.completion_tokens != null ? r.completion_tokens : '—')"></div>
+              <div><span class="badge" :class="r.attempts > 1 ? 'badge-warn' : 'badge-ok'" x-text="r.attempts"></span></div>
+              <div class="mono text-slate-500 truncate flex items-center gap-1" :title="r.error || ''">
+                <span class="truncate" x-text="r.error || '—'"></span>
+                <button x-show="r.error" type="button" class="copy-btn" @click.stop="copyText(r.error, 'errore')" title="Copia errore">⧉</button>
+              </div>
+            </div>
+            <div x-show="expanded[r.id]" x-cloak class="bg-slate-950/50 border-t border-white/[.06] px-4 py-3 ml-3">
+              <div class="text-[11px] uppercase tracking-wider font-bold text-slate-500 mb-2">Tentativi in ordine cronologico</div>
+              <table class="text-xs">
+                <thead><tr><th>#</th><th>Nodo</th><th>Status</th><th>Latenza</th><th>TTFT</th><th>Errore</th></tr></thead>
+                <tbody>
+                  <template x-for="(a, idx) in (r.attempts_detail || [])" :key="r.id + '-' + idx">
+                    <tr>
+                      <td class="mono text-slate-400" x-text="a.attempt"></td>
+                      <td class="mono text-slate-200" x-text="a.node_name || ('node ' + a.node_id)"></td>
+                      <td><span class="badge" :class="a.ok ? 'badge-ok' : 'badge-bad'" x-text="a.status_code"></span></td>
+                      <td class="mono text-slate-300" x-text="a.latency_ms != null ? a.latency_ms + ' ms' : '—'"></td>
+                      <td class="mono text-slate-300" x-text="a.ttft_ms != null ? a.ttft_ms + ' ms' : '—'"></td>
+                      <td class="mono text-red-300/90">
+                        <span x-text="a.error || '—'"></span>
+                        <button x-show="a.error" type="button" class="copy-btn" @click="copyText(a.error, 'errore tentativo')" title="Copia errore">⧉</button>
+                      </td>
+                    </tr>
+                  </template>
+                  <tr x-show="!(r.attempts_detail && r.attempts_detail.length)">
+                    <td colspan="6" class="text-slate-500">Nessun dettaglio tentativi.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </template>
+        <div x-show="filteredLiveRequests.length === 0" class="text-xs text-slate-500 px-2 py-8 text-center" x-text="(live.recent_requests || []).length ? 'Nessuna richiesta corrisponde ai filtri.' : 'Nessuna richiesta completata nella finestra.'"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= STORICO ================= -->
+<div x-show="tab==='storico'" x-cloak class="space-y-5">
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="section-kicker">Intervallo</span>
+    <button class="range-btn" :class="historyHours===1 ? 'active' : ''" @click="setHistoryHours(1)">1 ora</button>
+    <button class="range-btn" :class="historyHours===6 ? 'active' : ''" @click="setHistoryHours(6)">6 ore</button>
+    <button class="range-btn" :class="historyHours===24 ? 'active' : ''" @click="setHistoryHours(24)">24 ore</button>
+    <button class="range-btn" :class="historyHours===168 ? 'active' : ''" @click="setHistoryHours(168)">7 giorni</button>
+    <span class="text-[11px] text-slate-500 ml-1">bucket <span class="mono text-slate-300" x-text="formatBucket(history.bucket_seconds)"></span> · dati persistenti SQLite</span>
+    <span class="ml-auto text-[11px] text-slate-500">ultimo aggiornamento <span class="mono text-slate-300" x-text="lastRefresh">--</span></span>
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+    <div class="kpi kpi-blue">
+      <div class="kpi-label">Richieste totali</div>
+      <div class="kpi-value" x-text="fmtNum(history.summary.requests)">0</div>
+      <div class="kpi-sub" x-text="(history.summary.ok || 0) + ' ok / ' + (history.summary.fail || 0) + ' fail'">0 ok / 0 fail</div>
+    </div>
+    <div class="kpi kpi-emerald">
+      <div class="kpi-label">Success rate</div>
+      <div class="kpi-value" x-text="fmtPct(history.summary.success_rate)">—</div>
+      <div class="kpi-sub" x-text="(history.summary.failovers || 0) + ' richieste con failover'">0 failover</div>
+    </div>
+    <div class="kpi kpi-violet">
+      <div class="kpi-label">Token totali</div>
+      <div class="kpi-value" x-text="fmtNum(history.summary.total_tokens)">0</div>
+      <div class="kpi-sub" x-text="'prompt ' + fmtNum(history.summary.prompt_tokens) + ' · gen ' + fmtNum(history.summary.completion_tokens)">—</div>
+    </div>
+    <div class="kpi kpi-cyan">
+      <div class="kpi-label">Latenza media</div>
+      <div class="kpi-value" x-text="formatMs(history.summary.avg_latency_ms)">—</div>
+      <div class="kpi-sub" x-text="'TTFT medio ' + formatMs(history.summary.avg_ttft_ms)">TTFT —</div>
+    </div>
+    <div class="kpi kpi-emerald">
+      <div class="kpi-label">Velocità media</div>
+      <div class="kpi-value" x-text="history.summary.tokens_per_sec != null ? history.summary.tokens_per_sec.toFixed(1) + ' tok/s' : '—'">—</div>
+      <div class="kpi-sub">token generati / tempo di generazione</div>
+    </div>
+    <div class="kpi kpi-violet">
+      <div class="kpi-label">Modelli usati</div>
+      <div class="kpi-value" x-text="(history.models || []).length">0</div>
+      <div class="kpi-sub">modelli con richieste nell'intervallo</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="flex items-start justify-between gap-3 mb-2">
+      <div class="flex items-center gap-3">
+        <button type="button" class="collapse-chevron" :class="!isCollapsed('hist-chart') ? 'open' : ''" @click="toggleSection('hist-chart')" :aria-expanded="!isCollapsed('hist-chart')" title="Espandi/comprimi">▸</button>
+        <div class="icon-chip icon-blue">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"></path><path d="M7 14l4-4 3 3 5-6"></path></svg>
+        </div>
+        <div>
+          <h2 class="card-title">Utilizzo nel tempo</h2>
+          <div class="card-sub" x-text="historyChartDesc()"></div>
+        </div>
+      </div>
+      <div class="text-right text-[11px] text-slate-500">
+        <div>ultime <span class="mono text-slate-300" x-text="history.range_hours || historyHours"></span> ore</div>
+        <div class="mono" x-text="(history.buckets || 0) + ' bucket'"></div>
+      </div>
+    </div>
+    <div x-show="!isCollapsed('hist-chart')">
+      <div class="flex flex-wrap items-center gap-2 mb-2">
+        <span class="filter-label">Vista grafico</span>
+        <template x-for="opt in chartMetricOptions" :key="'hcm' + opt.key">
+          <button type="button" class="range-btn" :class="historyChartMetric === opt.key ? 'active' : ''" @click="setChartMetric('history', opt.key)" x-text="opt.label"></button>
+        </template>
+      </div>
+      <div class="chart-wrap">
+        <div class="chart-yaxis">
+          <span x-text="chartAxisLabel(historyChartMax, historyChartMetric)"></span>
+          <span>0</span>
+        </div>
+        <div class="chart-bars">
+          <template x-for="(b, i) of (history.series || [])" :key="'hs' + i">
+            <div class="chart-col" @mouseenter="showChartTip($event, b, historyChartMetric)" @mousemove="showChartTip($event, b, historyChartMetric)" @mouseleave="hideChartTip()">
+              <template x-if="historyChartMetric === 'requests'">
+                <div class="w-full h-full flex flex-col justify-end gap-px">
+                  <div class="chart-bar-fail" :style="'height:' + seriesHeight(b.fail, historyChartMax) + 'px'"></div>
+                  <div class="chart-bar-ok" :style="'height:' + seriesHeight(b.ok, historyChartMax) + 'px'"></div>
+                  <div class="chart-empty" :style="'height:' + (b.requests ? 0 : 2) + 'px'"></div>
+                </div>
+              </template>
+              <template x-if="historyChartMetric !== 'requests'">
+                <div class="w-full h-full flex flex-col justify-end">
+                  <div :class="historyChartMetric === 'tps' ? 'chart-bar-tps' : 'chart-bar-lat'" :style="'height:' + chartHeight(b, historyChartMetric, historyChartMax) + 'px'"></div>
+                </div>
+              </template>
+            </div>
+          </template>
+        </div>
+      </div>
+      <div class="flex justify-between text-[10px] text-slate-600 mono mt-1 pl-[50px]">
+        <span x-text="history.since ? fmtDateTime(history.since) : ''"></span>
+        <span x-text="history.generated_at ? fmtDateTime(history.generated_at) : ''"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="flex items-center gap-3" :class="!isCollapsed('hist-nodes') ? 'mb-3' : ''">
+      <button type="button" class="collapse-chevron" :class="!isCollapsed('hist-nodes') ? 'open' : ''" @click="toggleSection('hist-nodes')" :aria-expanded="!isCollapsed('hist-nodes')" title="Espandi/comprimi">▸</button>
+      <div class="icon-chip icon-emerald">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="7" rx="2"></rect><rect x="2" y="14" width="20" height="7" rx="2"></rect><path d="M6 6.5h.01M6 17.5h.01"></path></svg>
+      </div>
+      <div>
+        <h2 class="card-title">Storico stato nodi</h2>
+        <div class="card-sub">Uptime calcolato dai check di salute nell'intervallo selezionato</div>
+      </div>
+    </div>
+    <div x-show="!isCollapsed('hist-nodes')" class="overflow-x-auto">
+      <table class="text-xs">
+        <thead><tr><th>Nodo</th><th>Stato</th><th>Uptime</th><th>Check</th><th>Latenza check</th><th>Richieste</th><th>Successo</th><th>Token</th><th>Tok/s</th><th>Cambi stato</th><th>Ultimo errore</th></tr></thead>
+        <tbody>
+          <template x-for="n of (history.nodes || [])" :key="'hn' + n.node_id">
+            <tr>
+              <td>
+                <div class="flex items-center gap-2">
+                  <span class="dot" :class="n.online ? 'dot-on' : 'dot-off'"></span>
+                  <span class="font-semibold text-slate-200" x-text="n.node"></span>
+                  <span class="badge" :class="n.priority >= 100 ? 'badge-warn' : 'badge-ok'" x-text="'P' + n.priority"></span>
+                </div>
+              </td>
+              <td>
+                <span class="badge" :class="n.online ? 'badge-ok' : 'badge-bad'" x-text="n.online ? 'online' : 'offline'"></span>
+                <div class="text-[10px] text-slate-500 mt-1" x-text="n.last_check ? fmtTime(n.last_check) : '—'"></div>
+              </td>
+              <td>
+                <div class="flex items-center gap-2">
+                  <div class="progress-track"><div :class="uptimeClass(n.uptime_pct)" :style="'width:' + uptimeFill(n.uptime_pct) + '%'"></div></div>
+                  <span class="mono text-slate-200" x-text="fmtPct(n.uptime_pct)"></span>
+                </div>
+              </td>
+              <td>
+                <span class="mono text-slate-200" x-text="n.checks || 0"></span>
+                <div class="text-[10px] text-slate-500" x-text="(n.online_checks || 0) + ' ok / ' + (n.offline_checks || 0) + ' ko'"></div>
+              </td>
+              <td>
+                <span class="mono text-slate-200" x-text="formatMs(n.avg_check_latency_ms)"></span>
+                <div class="text-[10px] text-slate-500" x-text="n.max_check_latency_ms != null ? 'max ' + n.max_check_latency_ms + ' ms' : ''"></div>
+              </td>
+              <td>
+                <span class="mono text-slate-100" x-text="n.requests || 0"></span>
+                <div class="text-[10px] text-slate-500" x-text="(n.ok || 0) + ' ok / ' + (n.fail || 0) + ' fail'"></div>
+              </td>
+              <td>
+                <span class="mono text-slate-100" x-text="fmtPct(n.success_rate)"></span>
+                <div class="text-[10px] text-slate-500" x-text="n.failed_attempts ? n.failed_attempts + ' fail tentativi' : 'nessun fail tentativo'"></div>
+              </td>
+              <td>
+                <span class="mono text-slate-200" x-text="fmtNum(n.completion_tokens)"></span>
+                <div class="text-[10px] text-slate-500" x-text="'tot ' + fmtNum(n.total_tokens)"></div>
+              </td>
+              <td class="mono text-slate-300" x-text="n.tokens_per_sec != null ? n.tokens_per_sec.toFixed(1) : '—'"></td>
+              <td>
+                <span class="mono text-slate-200" x-text="n.transitions || 0"></span>
+                <div class="text-[10px] text-slate-500" x-text="(n.offline_events || 0) + ' offline'"></div>
+              </td>
+              <td class="mono text-slate-500 truncate max-w-[180px]" :title="n.last_error || ''" x-text="n.last_error || '—'"></td>
+            </tr>
+          </template>
+          <tr x-show="!(history.nodes || []).length"><td colspan="11" class="text-slate-500 py-6 text-center">Nessun dato storico per nodi.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+    <div class="card">
+      <div class="flex items-center gap-3" :class="!isCollapsed('hist-events') ? 'mb-3' : ''">
+        <button type="button" class="collapse-chevron" :class="!isCollapsed('hist-events') ? 'open' : ''" @click="toggleSection('hist-events')" :aria-expanded="!isCollapsed('hist-events')" title="Espandi/comprimi">▸</button>
+        <div class="icon-chip icon-cyan">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+        </div>
+        <div>
+          <h2 class="card-title">Cambi di stato recenti</h2>
+          <div class="card-sub">Transizioni online/offline registrate dai check</div>
+        </div>
+      </div>
+      <div x-show="!isCollapsed('hist-events')" class="max-h-[230px] overflow-auto">
+        <table class="text-xs">
+          <thead><tr><th>Ora</th><th>Nodo</th><th>Stato</th><th>Latenza</th><th>Errore</th></tr></thead>
+          <tbody>
+            <template x-for="(ev, i) of (history.events || [])" :key="'hev' + i + '-' + ev.ts">
+              <tr>
+                <td class="mono text-slate-400 whitespace-nowrap" x-text="fmtDateTime(ev.ts)"></td>
+                <td class="mono text-slate-200" x-text="ev.node_name || ('node ' + ev.node_id)"></td>
+                <td><span class="badge" :class="ev.status === 'online' ? 'badge-ok' : 'badge-bad'" x-text="ev.status"></span></td>
+                <td class="mono text-slate-300" x-text="ev.latency_ms != null ? ev.latency_ms + ' ms' : '—'"></td>
+                <td class="mono text-slate-500 truncate max-w-[180px]" :title="ev.error || ''">
+                  <span x-text="ev.error || '—'"></span>
+                  <button x-show="ev.error" type="button" class="copy-btn" @click="copyText(ev.error, 'errore')" title="Copia errore">⧉</button>
+                </td>
+              </tr>
+            </template>
+            <tr x-show="!(history.events || []).length"><td colspan="5" class="text-slate-500 py-5 text-center">Nessun cambio di stato nell'intervallo.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="flex items-center gap-3" :class="!isCollapsed('hist-models') ? 'mb-3' : ''">
+        <button type="button" class="collapse-chevron" :class="!isCollapsed('hist-models') ? 'open' : ''" @click="toggleSection('hist-models')" :aria-expanded="!isCollapsed('hist-models')" title="Espandi/comprimi">▸</button>
+        <div class="icon-chip icon-violet">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 4.9V17L12 22l-9-5.1V6.9L12 2z"></path><path d="M12 22V12"></path><path d="M21 6.9L12 12 3 6.9"></path></svg>
+        </div>
+        <div>
+          <h2 class="card-title">Modelli più usati</h2>
+          <div class="card-sub">Top 20 per richieste nell'intervallo</div>
+        </div>
+      </div>
+      <div x-show="!isCollapsed('hist-models')" class="max-h-[230px] overflow-auto">
+        <table class="text-xs">
+          <thead><tr><th>Modello</th><th>Nodi</th><th>Richieste</th><th>OK / fail</th><th>Successo</th><th>Token</th><th>TTFT</th><th>Tok/s</th></tr></thead>
+          <tbody>
+            <template x-for="m of (history.models || [])" :key="'hm' + m.model">
+              <tr>
+                <td class="mono text-slate-200">
+                  <span x-text="m.model"></span>
+                  <button type="button" class="copy-btn" @click="copyText(m.model, 'modello')" title="Copia nome modello">⧉</button>
+                </td>
+                <td class="mono text-slate-300" x-text="m.nodes_count"></td>
+                <td class="mono text-slate-100" x-text="m.requests"></td>
+                <td class="mono text-slate-300" x-text="m.ok + ' / ' + m.fail"></td>
+                <td class="mono text-slate-200" x-text="fmtPct(m.success_rate)"></td>
+                <td class="mono text-slate-300" x-text="fmtNum(m.completion_tokens)"></td>
+                <td class="mono text-slate-300" x-text="formatMs(m.avg_ttft_ms)"></td>
+                <td class="mono text-slate-300" x-text="m.tokens_per_sec != null ? m.tokens_per_sec.toFixed(1) : '—'"></td>
+              </tr>
+            </template>
+            <tr x-show="!(history.models || []).length"><td colspan="8" class="text-slate-500 py-5 text-center">Nessun modello usato nell'intervallo.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" :class="(history.alerts || []).length ? 'border-amber-500/30' : ''">
+    <div class="flex items-center gap-3" :class="!isCollapsed('hist-alerts') ? 'mb-3' : ''">
+      <button type="button" class="collapse-chevron" :class="!isCollapsed('hist-alerts') ? 'open' : ''" @click="toggleSection('hist-alerts')" :aria-expanded="!isCollapsed('hist-alerts')" title="Espandi/comprimi">▸</button>
+      <div class="icon-chip" style="background:rgba(245,158,11,.14);color:#fbbf24">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"></path><path d="M12 8v4"></path><path d="M12 15.5h.01"></path></svg>
+      </div>
+      <div>
+        <h2 class="card-title">Avvisi filtro risposte</h2>
+        <div class="card-sub"><span x-text="history.alerts_count || 0"></span> risposte sospette bloccate nell'intervallo · nodi messi in quarantena esclusi dal bilanciamento</div>
+      </div>
+    </div>
+    <div x-show="!isCollapsed('hist-alerts')">
+      <div class="overflow-x-auto" x-show="(history.alerts || []).length">
+        <table class="text-xs">
+          <thead><tr><th>Ora</th><th>Nodo</th><th>Modello</th><th>Endpoint</th><th>Marker</th><th>Estratto</th></tr></thead>
+          <tbody>
+            <template x-for="a of (history.alerts || [])" :key="'ha' + a.id">
+              <tr>
+                <td class="mono text-slate-400 whitespace-nowrap" x-text="fmtDateTime(a.ts)"></td>
+                <td class="mono text-slate-200" x-text="a.node_name || a.node_id || '—'"></td>
+                <td class="mono text-slate-300" x-text="a.model || '—'"></td>
+                <td class="mono text-slate-400" x-text="a.endpoint || '—'"></td>
+                <td>
+                  <template x-for="(mk, mi) of (a.marker_labels || [])" :key="'ham' + a.id + mi">
+                    <span class="badge badge-warn mr-1 mb-1" x-text="mk"></span>
+                  </template>
+                </td>
+                <td class="mono text-slate-400 truncate max-w-[420px]" :title="a.snippet || ''">
+                  <span x-text="a.snippet || '—'"></span>
+                  <button x-show="a.snippet" type="button" class="copy-btn" @click="copyText(a.snippet, 'estratto')" title="Copia estratto">⧉</button>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+      <div x-show="!(history.alerts || []).length" class="text-xs text-slate-500 py-3 text-center">Nessun contenuto sospetto intercettato nell'intervallo.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="flex items-center gap-3" :class="!isCollapsed('hist-nodeperf') ? 'mb-3' : ''">
+      <button type="button" class="collapse-chevron" :class="!isCollapsed('hist-nodeperf') ? 'open' : ''" @click="toggleSection('hist-nodeperf')" :aria-expanded="!isCollapsed('hist-nodeperf')" title="Espandi/comprimi">▸</button>
+      <div class="icon-chip icon-violet">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"></path><path d="M12 17v4"></path><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"></path><path d="M17 5h3v2a3 3 0 0 1-3 3"></path><path d="M7 5H4v2a3 3 0 0 0 3 3"></path></svg>
+      </div>
+      <div>
+        <h2 class="card-title">Migliori prestazioni per nodo</h2>
+        <div class="card-sub">Record storici da richieste reali e /api/ps: throughput, TTFT, picchi VRAM/RAM e modelli verificati</div>
+      </div>
+    </div>
+    <div x-show="!isCollapsed('hist-nodeperf')" class="overflow-x-auto">
+      <table class="text-xs">
+        <thead><tr><th>Nodo</th><th>Miglior tok/s</th><th>Miglior TTFT</th><th>VRAM max caricata (modello)</th><th>Picco VRAM caricata</th><th>Picco RAM caricata</th><th>Modelli verificati</th><th>Affidabilità</th></tr></thead>
+        <tbody>
+          <template x-for="np of nodePerformance" :key="np.node_id">
+            <tr>
+              <td>
+                <div class="flex items-center gap-2">
+                  <span class="dot" :class="np.online ? 'dot-on' : 'dot-off'"></span>
+                  <span class="font-semibold text-slate-200" x-text="np.node"></span>
+                  <span class="badge" :class="np.priority >= 100 ? 'badge-warn' : 'badge-ok'" x-text="'P' + np.priority"></span>
+                </div>
+              </td>
+              <td>
+                <div class="mono text-slate-100" x-text="np.best_tokens_per_sec != null ? np.best_tokens_per_sec.toFixed(1) + ' tok/s' : '—'"></div>
+                <div class="text-[10px] text-slate-500 truncate max-w-[170px]" :title="np.best_tps_model || ''" x-text="np.best_tps_model || ''"></div>
+              </td>
+              <td>
+                <div class="mono text-slate-100" x-text="np.best_ttft_ms != null ? Math.round(np.best_ttft_ms) + ' ms' : '—'"></div>
+                <div class="text-[10px] text-slate-500 truncate max-w-[170px]" :title="np.best_ttft_model || ''" x-text="np.best_ttft_model || ''"></div>
+              </td>
+              <td>
+                <div class="mono text-slate-100" x-text="np.max_vram_bytes ? formatSize(np.max_vram_bytes) : '—'"></div>
+                <div class="text-[10px] text-slate-500 truncate max-w-[170px]" :title="np.max_vram_model || ''" x-text="np.max_vram_model || ''"></div>
+              </td>
+              <td class="mono text-slate-200" x-text="np.max_loaded_vram_bytes ? formatSize(np.max_loaded_vram_bytes) : '—'"></td>
+              <td class="mono text-slate-200" x-text="np.max_loaded_ram_bytes ? formatSize(np.max_loaded_ram_bytes) : '—'"></td>
+              <td>
+                <div class="mono text-slate-100" x-text="(np.models_ok_count || 0) + ' ok'"></div>
+                <div class="text-[10px] text-slate-500 truncate max-w-[170px]" :title="np.top_model || ''" x-text="np.top_model ? np.top_model + ' (' + np.top_model_successes + ' req)' : 'nessun successo'"></div>
+              </td>
+              <td>
+                <div class="mono text-slate-100" x-text="np.success_rate != null ? Math.round(np.success_rate*100) + '%' : '—'"></div>
+                <div class="text-[10px] text-slate-500" x-text="np.successes + ' ok / ' + np.failures + ' fail'"></div>
+              </td>
+            </tr>
+          </template>
+          <tr x-show="nodePerformance.length === 0"><td colspan="8" class="text-slate-500 py-6 text-center">Nessun dato di performance per nodo ancora disponibile.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="flex items-center gap-3" :class="!isCollapsed('hist-modelperf') ? 'mb-3' : ''">
+      <button type="button" class="collapse-chevron" :class="!isCollapsed('hist-modelperf') ? 'open' : ''" @click="toggleSection('hist-modelperf')" :aria-expanded="!isCollapsed('hist-modelperf')" title="Espandi/comprimi">▸</button>
+      <div class="icon-chip icon-violet">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"></path><path d="M18 20V4"></path><path d="M6 20v-4"></path></svg>
+      </div>
+      <div>
+        <h2 class="card-title">Prestazioni per modello / nodo</h2>
+        <div class="card-sub" x-text="filteredPerformance.length === performance.length ? 'Statistiche apprese dal router e limiti automatici' : filteredPerformance.length + ' di ' + performance.length + ' righe'"></div>
+      </div>
+      <div class="ml-auto flex flex-wrap items-center gap-2" x-show="!isCollapsed('hist-modelperf')">
+        <input x-model="perfSearch" @change="savePrefs()" type="search" placeholder="Cerca modello o nodo…" class="text-xs w-48" aria-label="Cerca nelle prestazioni"/>
+        <select x-model="perfKindFilter" @change="savePrefs()" class="text-xs py-1.5" aria-label="Filtra per tipo">
+          <option value="all">Tutti i tipi</option>
+          <option value="chat">chat</option>
+          <option value="embedding">embedding</option>
+          <option value="cloud">cloud</option>
+        </select>
+      </div>
+    </div>
+    <div x-show="!isCollapsed('hist-modelperf')" class="overflow-x-auto">
+      <table class="text-xs">
+        <thead><tr><th>Modello</th><th>Nodo</th><th>Tipo</th><th>Success rate</th><th>TTFT</th><th>Tok/s</th><th>Limiti appresi</th><th>Cooldown</th></tr></thead>
+        <tbody>
+          <template x-for="p of filteredPerformance" :key="p.node_id + '|' + p.model">
+            <tr>
+              <td class="mono text-slate-200">
+                <span x-text="p.model"></span>
+                <button type="button" class="copy-btn" @click="copyText(p.model, 'modello')" title="Copia nome modello">⧉</button>
+              </td>
+              <td class="mono text-slate-300" x-text="p.node"></td>
+              <td><span class="badge" :class="kindClass(p.kind)" x-text="p.kind"></span></td>
+              <td class="mono text-slate-200" x-text="p.success_rate != null ? Math.round(p.success_rate*100) + '%' : '—'"></td>
+              <td class="mono text-slate-300" x-text="p.ttft_ms != null ? Math.round(p.ttft_ms) + ' ms' : '—'"></td>
+              <td class="mono text-slate-300" x-text="p.tokens_per_sec != null ? p.tokens_per_sec.toFixed(1) : '—'"></td>
+              <td class="mono text-slate-400" x-text="(p.max_num_predict ? 'np:'+p.max_num_predict+' ' : '') + (p.max_num_ctx ? 'ctx:'+p.max_num_ctx : '') || '—'"></td>
+              <td>
+                <span x-show="p.cooldown_until && p.cooldown_until*1000 > Date.now()" class="badge badge-warn">attivo</span>
+                <span x-show="!(p.cooldown_until && p.cooldown_until*1000 > Date.now())" class="text-slate-600">—</span>
+              </td>
+            </tr>
+          </template>
+          <tr x-show="filteredPerformance.length === 0"><td colspan="8" class="text-xs text-slate-500 py-6 text-center" x-text="performance.length === 0 ? 'Nessun dato di performance.' : 'Nessuna prestazione corrisponde ai filtri.'"></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="flex items-center gap-3" :class="!isCollapsed('hist-requests') ? 'mb-1' : ''">
+      <button type="button" class="collapse-chevron" :class="!isCollapsed('hist-requests') ? 'open' : ''" @click="toggleSection('hist-requests')" :aria-expanded="!isCollapsed('hist-requests')" title="Espandi/comprimi">▸</button>
+      <div class="icon-chip icon-blue">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"></path><path d="M7 14l4-4 3 3 5-6"></path></svg>
+      </div>
+      <div>
+        <h2 class="card-title">Ultime 100 richieste</h2>
+        <div class="card-sub">Storico persistente · clicca una riga per vedere i singoli tentativi e l'esito del failover.</div>
+      </div>
+    </div>
+    <div x-show="!isCollapsed('hist-requests')">
+      <div class="filter-bar mb-2 mt-2">
+        <span class="filter-label">Filtri</span>
+        <select x-model="recentFilterModel" @change="onRecentFilterChange()" class="text-xs py-1.5" aria-label="Filtra richieste per modello">
+          <option value="">Tutti i modelli</option>
+          <template x-for="name in requestModelOptions" :key="'rfm' + name">
+            <option :value="name" x-text="name"></option>
+          </template>
+        </select>
+        <select x-model="recentFilterNode" @change="onRecentFilterChange()" class="text-xs py-1.5" aria-label="Filtra richieste per nodo">
+          <option value="">Tutti i nodi</option>
+          <template x-for="n in nodes" :key="'rfn' + n.id">
+            <option :value="String(n.id)" x-text="n.name"></option>
+          </template>
+        </select>
+        <button type="button" class="range-btn" :class="recentOnlyProblems ? 'active' : ''" @click="toggleRecentOnlyProblems()" title="Mostra solo richieste fallite o con failover">Solo errori / failover</button>
+        <span class="text-[11px] text-slate-500" x-text="filteredRecentRequests.length + ' di ' + recentRequests.length"></span>
+      </div>
+      <div class="text-xs overflow-x-auto">
+        <div class="req-grid border-b border-white/10 text-slate-500 uppercase text-[10px] font-bold tracking-wider" style="padding-top:8px;padding-bottom:8px">
+          <div>Ora</div><div>Endpoint</div><div>Modello</div><div>Nodo</div><div>Stato</div><div>Latenza</div><div>TTFT</div><div>Token</div><div>Tentativi</div><div>Errore</div>
+        </div>
+        <template x-for="r of filteredRecentRequests" :key="r.id">
+          <div class="border-b border-white/[.06]" :class="(r.attempts > 1 || !r.ok) ? 'bg-amber-500/[.04]' : ''">
+            <div class="req-row" :class="expanded[r.id] ? 'req-row-open' : ''" @click="toggleRow(r)">
+              <div class="mono flex items-center gap-1.5 text-slate-300">
+                <span class="chev" :class="expanded[r.id] ? 'chev-open' : ''">▸</span>
+                <span x-text="fmtTime(r.ts)"></span>
+              </div>
+              <div class="mono text-slate-400" x-text="r.endpoint"></div>
+              <div class="mono text-slate-200 truncate flex items-center gap-1" :title="r.model">
+                <span class="truncate" x-text="r.model"></span>
+                <button type="button" class="copy-btn" @click.stop="copyText(r.model, 'modello')" title="Copia nome modello">⧉</button>
+              </div>
+              <div class="mono text-slate-300 truncate" x-text="r.node_name || r.node_id"></div>
+              <div><span class="badge" :class="r.ok ? 'badge-ok' : 'badge-bad'" x-text="r.status_code"></span></div>
+              <div class="mono text-slate-300" x-text="r.latency_ms != null ? r.latency_ms + ' ms' : '—'"></div>
+              <div class="mono text-slate-300" x-text="r.ttft_ms != null ? r.ttft_ms + ' ms' : '—'"></div>
+              <div class="mono text-slate-300" x-text="(r.prompt_tokens != null ? r.prompt_tokens : '—') + ' / ' + (r.completion_tokens != null ? r.completion_tokens : '—')"></div>
+              <div><span class="badge" :class="r.attempts > 1 ? 'badge-warn' : 'badge-ok'" x-text="r.attempts"></span></div>
+              <div class="mono text-slate-500 truncate flex items-center gap-1" :title="r.error || ''">
+                <span class="truncate" x-text="r.error || '—'"></span>
+                <button x-show="r.error" type="button" class="copy-btn" @click.stop="copyText(r.error, 'errore')" title="Copia errore">⧉</button>
+              </div>
+            </div>
+            <div x-show="expanded[r.id]" x-cloak class="bg-slate-950/50 border-t border-white/[.06] px-4 py-3 ml-3">
+              <div class="text-[11px] uppercase tracking-wider font-bold text-slate-500 mb-2">Tentativi in ordine cronologico</div>
+              <table class="text-xs">
+                <thead><tr><th>#</th><th>Nodo</th><th>Status</th><th>Latenza</th><th>TTFT</th><th>Errore</th></tr></thead>
+                <tbody>
+                  <template x-for="(a, idx) in (r.attempts_detail || [])" :key="r.id + '-' + idx">
+                    <tr>
+                      <td class="mono text-slate-400" x-text="a.attempt"></td>
+                      <td class="mono text-slate-200" x-text="a.node_name || ('node ' + a.node_id)"></td>
+                      <td><span class="badge" :class="a.ok ? 'badge-ok' : 'badge-bad'" x-text="a.status_code"></span></td>
+                      <td class="mono text-slate-300" x-text="a.latency_ms != null ? a.latency_ms + ' ms' : '—'"></td>
+                      <td class="mono text-slate-300" x-text="a.ttft_ms != null ? a.ttft_ms + ' ms' : '—'"></td>
+                      <td class="mono text-red-300/90">
+                        <span x-text="a.error || '—'"></span>
+                        <button x-show="a.error" type="button" class="copy-btn" @click="copyText(a.error, 'errore tentativo')" title="Copia errore">⧉</button>
+                      </td>
+                    </tr>
+                  </template>
+                  <tr x-show="!(r.attempts_detail && r.attempts_detail.length)">
+                    <td colspan="6" class="text-slate-500">Nessun dettaglio tentativi.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </template>
+        <div x-show="filteredRecentRequests.length === 0" class="text-xs text-slate-500 px-2 py-8 text-center" x-text="recentRequests.length ? 'Nessuna richiesta corrisponde ai filtri.' : 'Nessuna richiesta recente.'"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= CONFIGURAZIONE ================= -->
+<div x-show="tab==='config'" x-cloak class="space-y-5">
+
+  <!-- Azioni frequenti: in cima -->
+  <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+    <!-- Aggiungi nodo -->
+    <div class="card">
+      <div class="flex items-center gap-3" :class="!isCollapsed('cfg-add') ? 'mb-4' : ''">
+        <button type="button" class="collapse-chevron" :class="!isCollapsed('cfg-add') ? 'open' : ''" @click="toggleSection('cfg-add')" :aria-expanded="!isCollapsed('cfg-add')" title="Espandi/comprimi">▸</button>
+        <div class="icon-chip icon-emerald">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="7" rx="2"></rect><rect x="2" y="14" width="20" height="7" rx="2"></rect><path d="M12 10v4M10 12h4"></path></svg>
+        </div>
+        <div>
+          <h2 class="card-title">Aggiungi nodo</h2>
+          <div class="card-sub">Registra un nuovo nodo Ollama nel cluster</div>
+        </div>
+      </div>
+      <div x-show="!isCollapsed('cfg-add')">
+      <div class="flex flex-col sm:flex-row gap-2">
+        <div class="flex-1 min-w-0">
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">URL nodo</label>
+          <input x-model="newNodeUrl" @keydown.enter="addNode()" placeholder="http://host:11434 oppure nome|http://host:11434" class="w-full"/>
+        </div>
+        <div class="sm:w-28">
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Priorità</label>
+          <input x-model="newNodePriority" type="number" class="w-full"/>
+        </div>
+        <div class="sm:w-44">
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">API key nodo (opz.)</label>
+          <input x-model="newNodeApiKey" type="password" autocomplete="new-password" placeholder="opzionale" class="w-full"/>
+        </div>
+        <div class="sm:self-end">
+          <button @click="addNode()" class="btn primary w-full sm:w-auto">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg>
+            Aggiungi
+          </button>
+        </div>
+      </div>
+      <p class="text-[11px] text-slate-600 mt-2.5">La priorità più alta vince (es. 100 &gt; 20). Se il nome è omesso viene generato automaticamente. La API key del nodo è opzionale e viene inviata come Bearer all'upstream.</p>
+      <div x-show="nodeError" x-cloak class="mt-3 flex items-start gap-2 text-xs text-red-300 bg-red-500/10 border border-red-500/25 rounded-lg px-3 py-2">
+        <span class="mt-0.5">⚠</span>
+        <span x-text="nodeError"></span>
+      </div>
+      </div>
+    </div>
+
+    <!-- Deploy modello -->
+    <div class="card">
+      <div class="flex items-center gap-3" :class="!isCollapsed('cfg-deploy') ? 'mb-4' : ''">
+        <button type="button" class="collapse-chevron" :class="!isCollapsed('cfg-deploy') ? 'open' : ''" @click="toggleSection('cfg-deploy')" :aria-expanded="!isCollapsed('cfg-deploy')" title="Espandi/comprimi">▸</button>
+        <div class="icon-chip icon-violet">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 4.9V17L12 22l-9-5.1V6.9L12 2z"></path><path d="M12 22V12"></path><path d="M21 6.9L12 12 3 6.9"></path></svg>
+        </div>
+        <div>
+          <h2 class="card-title">Deploy modello</h2>
+          <div class="card-sub">Scarica un modello su tutti i nodi compatibili</div>
+        </div>
+      </div>
+      <div x-show="!isCollapsed('cfg-deploy')">
+        <div class="mb-3">
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Modello da scaricare</label>
+          <input x-model="pullModelName" @keydown.enter="startPull()" placeholder="es. qwen3-coder:30b" class="w-full mono"/>
+        </div>
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-2 mb-3">
+          <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+            <input type="checkbox" x-model="pullSmartFilter" class="w-4 h-4"/>
+            Smart Filter (escludi nodi incompatibili)
+          </label>
+          <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+            <input type="checkbox" x-model="pullForceAll" class="w-4 h-4"/>
+            Forza su tutti i nodi
+          </label>
+        </div>
+        <div x-show="pullTargetNodes && pullTargetNodes.length" x-cloak class="mb-3 text-[11px] text-blue-200/90 bg-blue-500/10 border border-blue-500/25 rounded-lg px-3 py-2">
+          Pull mirato su <span class="font-semibold" x-text="pullTargetLabel || ((pullTargetNodes ? pullTargetNodes.length : 0) + ' nodi')"></span>
+          <button type="button" class="copy-btn" @click="pullTargetNodes=null; pullTargetLabel=''" title="Rimuovi selezione">✕</button>
+        </div>
+        <div class="flex items-center gap-3">
+          <button @click="startPull()" :disabled="pullRunning || !pullModelName" class="btn primary">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="M7 10l5 5 5-5"></path><path d="M12 15V3"></path></svg>
+            <span x-text="pullRunning ? 'Pull in corso...' : 'Avvia Pull'"></span>
+          </button>
+          <span class="text-[11px] text-slate-600" x-show="pullRunning">Operazione in corso sui nodi online…</span>
+        </div>
+        <pre x-show="pullReport && !showPull" x-cloak class="terminal mt-3" x-text="pullReport"></pre>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="flex flex-wrap items-center gap-3" :class="!isCollapsed('cfg-nodes') ? 'mb-3' : ''">
+      <button type="button" class="collapse-chevron" :class="!isCollapsed('cfg-nodes') ? 'open' : ''" @click="toggleSection('cfg-nodes')" :aria-expanded="!isCollapsed('cfg-nodes')" title="Espandi/comprimi">▸</button>
+      <div class="icon-chip icon-blue">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="7" rx="2"></rect><rect x="2" y="14" width="20" height="7" rx="2"></rect><path d="M6 6.5h.01M6 17.5h.01"></path></svg>
+      </div>
+      <div>
+        <h2 class="card-title">Nodi Ollama</h2>
+        <div class="card-sub" x-text="nodes.length + ' nodi configurati'"></div>
+      </div>
+      <div class="ml-auto flex flex-wrap gap-2">
+        <button @click="openImport()" class="btn btn-sm primary">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="M17 8l-5-5-5 5"></path><path d="M12 3v12"></path></svg>
+          Importa YAML Olla
+        </button>
+        <button @click="removeOffline()" :disabled="offlineNodeCount === 0" class="btn btn-sm danger" :title="offlineNodeCount + ' nodi offline attualmente rilevati'">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path></svg>
+          Rimuovi Offline (<span x-text="offlineNodeCount"></span>)
+        </button>
+        <button @click="degradeZero()" :disabled="zeroSuccessNodeCount === 0" class="btn btn-sm warn" :title="'Imposta priorità 10 ai nodi con almeno 3 fallimenti e 0 successi (' + zeroSuccessNodeCount + ' rilevati)'">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"></path><path d="M19 12l-7 7-7-7"></path></svg>
+          Declassa Nodi 0% (<span x-text="zeroSuccessNodeCount"></span>)
+        </button>
+        <button @click="removeZero()" :disabled="zeroSuccessNodeCount === 0" class="btn btn-sm danger" :title="'Elimina i nodi con almeno 3 fallimenti e 0 successi (' + zeroSuccessNodeCount + ' rilevati)'">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path></svg>
+          Elimina Nodi 0% (<span x-text="zeroSuccessNodeCount"></span>)
+        </button>
+        <button @click="openUnload()" class="btn btn-sm">Libera VRAM</button>
+      </div>
+    </div>
+    <div x-show="!isCollapsed('cfg-nodes')" class="overflow-x-auto">
+      <table class="text-sm">
+        <thead><tr><th>Nome</th><th>URL</th><th>Priorità</th><th>Stato</th><th>Abilitato</th><th>Latenza</th><th>Modelli</th><th>Azioni</th></tr></thead>
+        <tbody>
+          <template x-for="n of nodes" :key="n.id">
+            <tr>
+              <td class="font-semibold text-slate-200 text-[13px]">
+                <span x-text="n.name"></span>
+                <span class="badge badge-ok ml-1" x-show="n.has_api_key" title="API key configurata">key</span>
+              </td>
+              <td class="mono text-slate-400" x-text="n.url"></td>
+              <td><input type="number" x-model="n.priority" @change="saveNode(n)" class="w-20 text-xs"/></td>
+              <td>
+                <span class="badge" :class="n.online ? 'badge-ok' : 'badge-bad'">
+                  <span class="dot" :class="n.online ? 'dot-on' : 'dot-off'"></span>
+                  <span x-text="n.online ? 'online' : 'offline'"></span>
+                </span>
+                <span class="badge badge-bad ml-1" x-show="n.quarantined" x-text="'quarantena'"></span>
+                <span class="badge badge-warn ml-1" x-show="!n.enabled" x-text="'manutenzione'"></span>
+              </td>
+              <td class="whitespace-nowrap">
+                <button @click="toggleNodeEnabled(n)" class="switch" :class="n.enabled ? 'switch-on' : ''" role="switch" :aria-checked="n.enabled ? 'true' : 'false'" :title="n.enabled ? 'Disabilita nodo (manutenzione)' : 'Abilita nodo'">
+                  <span class="switch-knob"></span>
+                </button>
+                <span class="text-[10px] text-slate-500 ml-1.5" x-text="n.enabled ? 'attivo' : 'manutenzione'"></span>
+              </td>
+              <td class="mono text-xs text-slate-300" x-text="n.latency_ms != null ? n.latency_ms + ' ms' : '—'"></td>
+              <td class="mono text-xs text-slate-300" x-text="n.model_count"></td>
+              <td class="text-xs whitespace-nowrap">
+                <button @click="refreshNode(n)" class="link-btn link-blue">Ricarica</button>
+                <button @click="openEditNode(n)" class="link-btn link-blue" title="Modifica nome, URL, timeout e altre impostazioni">Modifica</button>
+                <button @click="setNodeApiKey(n)" class="link-btn link-blue">API Key</button>
+                <button x-show="n.quarantined" @click="clearQuarantine(n)" class="link-btn link-blue">Rilascia</button>
+                <button @click="removeNode(n)" class="link-btn link-red">Rimuovi</button>
+              </td>
+            </tr>
+          </template>
+          <tr x-show="nodes.length === 0"><td colspan="8" class="text-xs text-slate-500 py-6 text-center">Nessun nodo. Aggiungilo dalla scheda "Aggiungi nodo" qui sopra o importa il YAML di Olla.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="flex flex-wrap items-center gap-3" :class="!isCollapsed('cfg-models') ? 'mb-3' : ''">
+      <button type="button" class="collapse-chevron" :class="!isCollapsed('cfg-models') ? 'open' : ''" @click="toggleSection('cfg-models')" :aria-expanded="!isCollapsed('cfg-models')" title="Espandi/comprimi">▸</button>
+      <div class="icon-chip icon-violet">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 4.9V17L12 22l-9-5.1V6.9L12 2z"></path><path d="M12 22V12"></path><path d="M21 6.9L12 12 3 6.9"></path></svg>
+      </div>
+      <div>
+        <h2 class="card-title">Catalogo modelli</h2>
+        <div class="card-sub" x-text="filteredModels.length === models.length ? models.length + ' modelli rilevati nel cluster' : filteredModels.length + ' di ' + models.length + ' modelli'"></div>
+      </div>
+      <div class="ml-auto flex flex-wrap items-center gap-2" x-show="!isCollapsed('cfg-models')">
+        <input x-model="modelSearch" @change="savePrefs()" type="search" placeholder="Cerca modello…" class="text-xs w-44" aria-label="Cerca nei modelli"/>
+        <select x-model="modelKindFilter" @change="savePrefs()" class="text-xs py-1.5" aria-label="Filtra per tipo">
+          <option value="all">Tutti i tipi</option>
+          <option value="chat">chat</option>
+          <option value="embedding">embedding</option>
+          <option value="cloud">cloud</option>
+        </select>
+      </div>
+    </div>
+    <div x-show="!isCollapsed('cfg-models')" class="overflow-x-auto">
+      <table class="text-sm">
+        <thead><tr><th>Modello</th><th>Tipo</th><th>Dimensione</th><th>Nodi</th><th>Copertura</th><th>Azioni</th></tr></thead>
+        <tbody>
+          <template x-for="m of filteredModels" :key="m.name">
+            <tr>
+              <td class="mono text-slate-200">
+                <span x-text="m.name"></span>
+                <button type="button" class="copy-btn" @click="copyText(m.name, 'modello')" title="Copia nome modello">⧉</button>
+              </td>
+              <td>
+                <select :value="m.kind" @change="setKind(m, $event.target.value)" class="text-xs py-1">
+                  <option value="chat">chat</option>
+                  <option value="embedding">embedding</option>
+                  <option value="cloud">cloud</option>
+                </select>
+              </td>
+              <td class="mono text-xs text-slate-300" x-text="formatSize(m.size)"></td>
+              <td class="mono text-xs text-slate-400" x-text="m.nodes.map(n=>n.name+(n.loaded?' •':'')).join(', ') || '—'"></td>
+              <td class="text-xs whitespace-nowrap">
+                <button type="button" class="link-btn link-blue" @click="toggleMatrix(m.name)" :title="'Mostra matrice di copertura nodi per ' + m.name">
+                  <span class="chev" :class="matrixExpanded[m.name] ? 'chev-open' : ''">▸</span>
+                  <span x-text="coverageLabel(m)"></span>
+                </button>
+                <span class="badge badge-bad ml-1" x-show="missingNodesForModel(m).length" x-text="missingNodesForModel(m).length + ' mancanti'"></span>
+              </td>
+              <td class="text-xs whitespace-nowrap">
+                <button @click="pullModel(m.name)" class="link-btn link-blue">Pull</button>
+                <button @click="unloadModel(m.name)" class="link-btn link-amber">Unload</button>
+                <button @click="deleteModel(m.name)" class="link-btn link-slate">Delete</button>
+              </td>
+            </tr>
+            <tr x-show="matrixExpanded[m.name]" x-cloak>
+              <td colspan="6" class="bg-slate-950/40 !py-3">
+                <div class="flex flex-wrap items-center gap-2 mb-2">
+                  <span class="text-[11px] uppercase tracking-wider font-bold text-slate-500">Matrice copertura · <span class="mono text-slate-300" x-text="m.name"></span></span>
+                  <button type="button" class="btn btn-sm primary ml-auto" :disabled="!missingNodesForModel(m).length" @click="pullMissing(m)">
+                    Pull sui mancanti (<span x-text="missingNodesForModel(m).length"></span>)
+                  </button>
+                </div>
+                <div class="matrix-grid">
+                  <template x-for="n in nodes" :key="'mx' + m.name + n.id">
+                    <span class="matrix-node" :class="'matrix-node-' + modelOnNode(m, n)">
+                      <span class="dot" :class="n.online ? 'dot-on' : 'dot-off'"></span>
+                      <span class="font-semibold" x-text="n.name"></span>
+                      <span x-text="modelOnNodeLabel(modelOnNode(m, n))"></span>
+                      <button type="button" x-show="modelOnNode(m, n) === 'missing'" class="copy-btn !text-blue-300" @click="pullModelOnNode(m, n)" title="Pull solo su questo nodo">Pull</button>
+                    </span>
+                  </template>
+                  <span x-show="!nodes.length" class="text-xs text-slate-500">Nessun nodo configurato.</span>
+                </div>
+              </td>
+            </tr>
+          </template>
+          <tr x-show="filteredModels.length === 0"><td colspan="6" class="text-xs text-slate-500 py-6 text-center" x-text="models.length === 0 ? 'Nessun modello nel catalogo.' : 'Nessun modello corrisponde ai filtri.'"></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="flex items-center gap-3" :class="!isCollapsed('cfg-endpoints') ? 'mb-3' : ''">
+      <button type="button" class="collapse-chevron" :class="!isCollapsed('cfg-endpoints') ? 'open' : ''" @click="toggleSection('cfg-endpoints')" :aria-expanded="!isCollapsed('cfg-endpoints')" title="Espandi/comprimi">▸</button>
+      <div class="icon-chip icon-cyan">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"></path><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"></path></svg>
+      </div>
+      <div>
+        <h2 class="card-title">Endpoint per i client</h2>
+        <div class="card-sub">Configura Ollama o client OpenAI-compatible puntando a OllamaBrain</div>
+      </div>
+    </div>
+    <div x-show="!isCollapsed('cfg-endpoints')" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-400">
+      <div class="code-box">
+        <div class="text-[10px] uppercase tracking-wider font-bold text-emerald-400/90 mb-1.5">Ollama API nativa</div>
+        <div class="flex items-center gap-1 mb-1">
+          <span class="mono text-slate-100 text-[12.5px]" x-text="baseUrl()">http://host:8000</span>
+          <button type="button" class="copy-btn" @click="copyText(baseUrl(), 'URL Ollama API')" title="Copia URL base">⧉</button>
+        </div>
+        <div>Percorsi:
+          <button type="button" class="copy-btn mono !text-slate-300" @click="copyText(baseUrl() + '/api/chat', '/api/chat')" title="Copia URL /api/chat">/api/chat</button>,
+          <button type="button" class="copy-btn mono !text-slate-300" @click="copyText(baseUrl() + '/api/generate', '/api/generate')" title="Copia URL /api/generate">/api/generate</button>,
+          <button type="button" class="copy-btn mono !text-slate-300" @click="copyText(baseUrl() + '/api/embed', '/api/embed')" title="Copia URL /api/embed">/api/embed</button>,
+          <button type="button" class="copy-btn mono !text-slate-300" @click="copyText(baseUrl() + '/api/embeddings', '/api/embeddings')" title="Copia URL /api/embeddings">/api/embeddings</button>,
+          <button type="button" class="copy-btn mono !text-slate-300" @click="copyText(baseUrl() + '/api/tags', '/api/tags')" title="Copia URL /api/tags">/api/tags</button>,
+          <button type="button" class="copy-btn mono !text-slate-300" @click="copyText(baseUrl() + '/api/ps', '/api/ps')" title="Copia URL /api/ps">/api/ps</button>
+        </div>
+      </div>
+      <div class="code-box">
+        <div class="text-[10px] uppercase tracking-wider font-bold text-violet-400/90 mb-1.5">OpenAI API compatibile</div>
+        <div class="flex items-center gap-1 mb-1">
+          <span class="mono text-slate-100 text-[12.5px]" x-text="baseUrl() + '/v1'">http://host:8000/v1</span>
+          <button type="button" class="copy-btn" @click="copyText(baseUrl() + '/v1', 'URL OpenAI API')" title="Copia URL base OpenAI">⧉</button>
+        </div>
+        <div>Percorsi:
+          <button type="button" class="copy-btn mono !text-slate-300" @click="copyText(baseUrl() + '/v1/chat/completions', '/v1/chat/completions')" title="Copia URL /v1/chat/completions">/v1/chat/completions</button>,
+          <button type="button" class="copy-btn mono !text-slate-300" @click="copyText(baseUrl() + '/v1/embeddings', '/v1/embeddings')" title="Copia URL /v1/embeddings">/v1/embeddings</button>,
+          <button type="button" class="copy-btn mono !text-slate-300" @click="copyText(baseUrl() + '/v1/models', '/v1/models')" title="Copia URL /v1/models">/v1/models</button>
+        </div>
+      </div>
+      <div class="code-box">
+        <div class="text-[10px] uppercase tracking-wider font-bold text-cyan-400/90 mb-1.5">Metriche Prometheus</div>
+        <div class="flex items-center gap-1 mb-1">
+          <span class="mono text-slate-100 text-[12.5px]" x-text="baseUrl() + '/metrics'">http://host:8000/metrics</span>
+          <button type="button" class="copy-btn" @click="copyText(baseUrl() + '/metrics', 'URL /metrics')" title="Copia URL /metrics">⧉</button>
+        </div>
+        <div>Endpoint scrape <button type="button" class="copy-btn mono !text-slate-300" @click="copyText(baseUrl() + '/metrics', '/metrics')" title="Copia URL /metrics">/metrics</button> in formato Prometheus / OpenMetrics per Grafana, VictoriaMetrics e Prometheus.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /page -->
+
+<!-- Pull modal -->
+<div x-show="showPull" x-cloak class="modal-backdrop">
+  <div class="modal-card">
+    <div class="flex items-center gap-3 mb-4">
+      <div class="icon-chip icon-violet">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 4.9V17L12 22l-9-5.1V6.9L12 2z"></path><path d="M12 22V12"></path><path d="M21 6.9L12 12 3 6.9"></path></svg>
+      </div>
+      <div>
+        <h3 class="card-title">Pull modello multi-nodo</h3>
+        <div class="card-sub">Smart filter attivo per escludere nodi incompatibili</div>
+      </div>
+    </div>
+    <div class="space-y-3 text-sm">
+      <div>
+        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Modello</label>
+        <input x-model="pullModelName" placeholder="es. qwen3-coder:30b" class="w-full mono"/>
+      </div>
+      <div class="flex flex-wrap gap-x-5 gap-y-2">
+        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+          <input type="checkbox" x-model="pullSmartFilter" class="w-4 h-4"/>
+          Smart Filter (escludi nodi incompatibili)
+        </label>
+        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+          <input type="checkbox" x-model="pullForceAll" class="w-4 h-4"/>
+          Forza su tutti i nodi
+        </label>
+      </div>
+      <div x-show="pullTargetNodes && pullTargetNodes.length" x-cloak class="text-xs text-blue-200/90 bg-blue-500/10 border border-blue-500/25 rounded-lg px-3 py-2">
+        Pull mirato su <span class="font-semibold" x-text="pullTargetLabel || ((pullTargetNodes ? pullTargetNodes.length : 0) + ' nodi')"></span>
+        <button type="button" class="copy-btn" @click="pullTargetNodes=null; pullTargetLabel=''" title="Rimuovi selezione">✕</button>
+      </div>
+      <pre x-show="pullReport" class="terminal" x-text="pullReport"></pre>
+      <div class="flex justify-end gap-2 pt-1">
+        <button @click="showPull=false" class="btn">Chiudi</button>
+        <button @click="startPull()" :disabled="pullRunning || !pullModelName" class="btn primary" x-text="pullRunning ? 'Pull in corso...' : 'Avvia Pull'"></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= IMPOSTAZIONI ================= -->
+<div x-show="tab==='settings'" x-cloak class="space-y-5">
+  <div class="card">
+    <div class="flex flex-wrap items-center gap-3">
+      <div class="icon-chip icon-violet">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path></svg>
+      </div>
+      <div class="min-w-0">
+        <h2 class="card-title">Impostazioni applicazione</h2>
+        <div class="card-sub">Configurazione dinamica salvata in SQLite (schema iniziale in app_settings_defaults, override in app_settings) e applicata senza riavvio. Le variabili d'ambiente possono sovrascrivere i default del DB.</div>
+      </div>
+      <div class="ml-auto flex flex-wrap items-center gap-2">
+        <span class="text-[11px] text-slate-500">v<span x-text="settingsVersion"></span> · <span x-text="dirtySettingCount() + ' modifiche non salvate'"></span></span>
+        <button type="button" @click="loadSettings()" class="btn btn-sm" :disabled="settingsBusy">Ricarica</button>
+        <button type="button" @click="exportSettings()" class="btn btn-sm" :disabled="settingsBusy" title="Scarica gli override in JSON (senza segreti)">Esporta</button>
+        <label class="btn btn-sm cursor-pointer" title="Importa override da file JSON">
+          Importa
+          <input type="file" accept=".json,application/json" style="display:none" @change="importSettingsFile($event)"/>
+        </label>
+        <button type="button" @click="saveSettings()" class="btn btn-sm primary" :disabled="settingsBusy || !dirtySettingCount()">Salva</button>
+      </div>
+    </div>
+    <div x-show="settingsError" x-cloak class="mt-3 text-xs text-red-300 bg-red-500/10 border border-red-500/25 rounded-lg px-3 py-2" x-text="settingsError"></div>
+    <p class="text-[11px] text-slate-600 mt-3">Le modifiche a timeout, TLS e User-Agent ricreano i client HTTP verso i nodi; i PRAGMA SQLite writer si applicano subito, mentre pool/dimensione cache reader richiedono un riavvio. I loop del worker leggono i nuovi intervalli al giro successivo. Il pulsante ↺ rimuove l'override dal DB e riporta subito il valore al default DB o alla variabile d'ambiente. Per l'API key la chiave env di bootstrap resta sempre accettata.</p>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-3">
+    <div class="tab-wrap">
+      <button type="button" class="tab-btn" :class="settingsView==='general' ? 'active' : ''" @click="settingsView='general'">
+        Generali
+        <span class="badge badge-muted" x-text="generalSettingsCount"></span>
+      </button>
+      <button type="button" class="tab-btn" :class="settingsView==='tuning' ? 'active' : ''" @click="settingsView='tuning'">
+        Tuning
+        <span class="badge badge-muted" x-text="tuningSettingsCount"></span>
+      </button>
+    </div>
+    <span class="text-[11px] text-slate-500" x-show="settingsView==='tuning'">Parametri di tuning/interni (PRAGMA, pesi, concorrenza, limiti): modificare con cautela.</span>
+  </div>
+
+  <template x-for="g in groupedSettings" :key="settingsView + '-' + g.id">
+    <div class="card">
+      <div class="flex items-center gap-3" :class="!isCollapsed('settings-' + settingsView + '-' + g.id) ? 'mb-4' : ''">
+        <button type="button" class="collapse-chevron" :class="!isCollapsed('settings-' + settingsView + '-' + g.id) ? 'open' : ''" @click="toggleSection('settings-' + settingsView + '-' + g.id)" :aria-expanded="!isCollapsed('settings-' + settingsView + '-' + g.id)" title="Espandi/comprimi">▸</button>
+        <div class="icon-chip icon-blue">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg>
+        </div>
+        <div>
+          <h2 class="card-title" x-text="g.label"></h2>
+          <div class="card-sub" x-text="g.description + ' · ' + g.items.length + ' parametri'"></div>
+        </div>
+      </div>
+      <div x-show="!isCollapsed('settings-' + settingsView + '-' + g.id)">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <template x-for="s in g.items" :key="s.key">
+          <div class="rounded-xl border border-slate-800/70 bg-slate-950/30 p-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <label class="text-xs font-semibold text-slate-200" x-text="s.label"></label>
+                  <span class="badge" :class="s.source === 'db' ? 'badge-ok' : (s.source === 'env' ? 'badge-warn' : 'badge-muted')" x-text="s.source === 'db' ? 'DB' : (s.source === 'env' ? 'ENV' : 'default')"></span>
+                  <span class="badge badge-muted" x-show="s.apply_clients" title="La modifica ricrea i client HTTP verso i nodi">client HTTP</span>
+                  <span class="badge badge-warn" x-show="s.restart_required" title="La modifica richiede un riavvio per essere applicata">riavvio</span>
+                </div>
+                <div class="text-[11px] text-slate-500 mt-1" x-text="s.description"></div>
+                <div class="text-[10px] text-slate-600 mt-1 mono" x-text="s.key + ' · env ' + (s.env || []).join('/')"></div>
+              </div>
+              <button type="button" class="copy-btn" @click="resetSetting(s)" x-show="s.source === 'db'" :disabled="settingsBusy" title="Rimuovi l'override e ripristina env/default">↺</button>
+            </div>
+            <div class="mt-3">
+              <template x-if="s.secret">
+                <div class="space-y-2">
+                  <input type="password" autocomplete="new-password" class="w-full mono" x-model="settingsDraft[s.key]"
+                         :placeholder="s.has_value ? '•••••• (impostata) — lascia vuoto per mantenere' : 'non impostata'"/>
+                  <button type="button" class="btn btn-sm" @click="clearSecret(s)" x-show="s.has_value" :disabled="settingsBusy" title="Imposta vuota nel DB">Disabilita</button>
+                </div>
+              </template>
+              <template x-if="!s.secret && s.type === 'bool'">
+                <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                  <input type="checkbox" x-model="settingsDraft[s.key]"/>
+                  <span x-text="settingsDraft[s.key] ? 'Attivo' : 'Disattivato'"></span>
+                </label>
+              </template>
+              <template x-if="!s.secret && s.type === 'int' || (!s.secret && s.type === 'float')">
+                <input type="number" class="w-full" :step="s.type === 'float' ? 'any' : 1" :min="s.min != null ? s.min : null" :max="s.max != null ? s.max : null" x-model="settingsDraft[s.key]"/>
+              </template>
+              <template x-if="!s.secret && s.type === 'str' && s.choices">
+                <select class="w-full" x-model="settingsDraft[s.key]">
+                  <template x-for="c in s.choices" :key="s.key + '-' + c">
+                    <option :value="c" x-text="c"></option>
+                  </template>
+                </select>
+              </template>
+              <template x-if="!s.secret && s.type === 'str' && !s.choices">
+                <input type="text" class="w-full" x-model="settingsDraft[s.key]"/>
+              </template>
+              <template x-if="!s.secret && s.type === 'list'">
+                <textarea rows="3" class="w-full mono text-xs" x-model="settingsDraft[s.key]" placeholder="un valore per riga"></textarea>
+              </template>
+              <div class="flex flex-wrap items-center justify-between gap-2 mt-1.5 text-[10px] text-slate-600">
+                <span x-show="s.min != null || s.max != null">Range: <span x-text="(s.min != null ? s.min : '−∞') + ' … ' + (s.max != null ? s.max : '+∞')"></span></span>
+                <span class="mono" x-show="!s.secret">default: <span x-text="Array.isArray(s.default) ? s.default.join(', ') : String(s.default)"></span></span>
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+      </div>
+    </div>
+  </template>
+
+  <div class="card">
+    <div class="flex items-center gap-3" :class="!isCollapsed('settings-history') ? 'mb-3' : ''">
+      <button type="button" class="collapse-chevron" :class="!isCollapsed('settings-history') ? 'open' : ''" @click="toggleSection('settings-history')" :aria-expanded="!isCollapsed('settings-history')" title="Espandi/comprimi">▸</button>
+      <div class="icon-chip icon-cyan">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+      </div>
+      <div>
+        <h2 class="card-title">Ultime modifiche</h2>
+        <div class="card-sub">Audit delle modifiche agli override (i segreti sono mascherati)</div>
+      </div>
+    </div>
+    <div class="overflow-x-auto" x-show="!isCollapsed('settings-history')">
+      <table>
+        <thead>
+          <tr><th>Quando</th><th>Impostazione</th><th>Prima</th><th>Dopo</th></tr>
+        </thead>
+        <tbody>
+          <template x-for="h in settingsHistory" :key="h.id">
+            <tr>
+              <td class="text-xs text-slate-400 whitespace-nowrap" x-text="fmtDateTime(h.changed_at)"></td>
+              <td class="mono text-[11px] text-slate-300" x-text="h.key"></td>
+              <td class="mono text-[11px] text-slate-500" x-text="formatSettingValue(h.old_value)"></td>
+              <td class="mono text-[11px] text-slate-300" x-text="formatSettingValue(h.new_value)"></td>
+            </tr>
+          </template>
+          <tr x-show="!(settingsHistory || []).length"><td colspan="4" class="text-slate-500 py-4 text-center text-xs">Nessuna modifica registrata.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Import modal -->
+<div x-show="showImport" x-cloak class="modal-backdrop">
+  <div class="modal-card">
+    <div class="flex items-center gap-3 mb-4">
+      <div class="icon-chip icon-blue">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="M17 8l-5-5-5 5"></path><path d="M12 3v12"></path></svg>
+      </div>
+      <div>
+        <h3 class="card-title">Importa configurazione YAML</h3>
+        <div class="card-sub">Carica un file (anche esportato da OllamaBrain) o incolla il YAML di Olla</div>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+      <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Contenuto YAML</span>
+      <label class="btn btn-sm cursor-pointer">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>
+        Scegli file .yaml
+        <input type="file" accept=".yaml,.yml,text/yaml,application/x-yaml" style="display:none" @change="loadImportFile($event)"/>
+      </label>
+    </div>
+    <textarea x-model="importYaml" rows="10" class="w-full mb-3 mono text-xs" placeholder="incolla qui il contenuto YAML (config.local.yaml o export di OllamaBrain)"></textarea>
+    <div class="flex justify-end gap-2">
+      <button @click="showImport=false" class="btn">Chiudi</button>
+      <button @click="doImport()" class="btn primary">Importa</button>
+    </div>
+    <pre x-show="importReport" class="terminal mt-3" x-text="importReport"></pre>
+  </div>
+</div>
+
+<!-- Unload modal -->
+<div x-show="showUnload" x-cloak class="modal-backdrop">
+  <div class="modal-card modal-card-sm">
+    <div class="flex items-center gap-3 mb-3">
+      <div class="icon-chip icon-cyan">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"></path><path d="M9 9h6v6H9z"></path></svg>
+      </div>
+      <div>
+        <h3 class="card-title">Libera VRAM (unload)</h3>
+        <div class="card-sub">Scarica il modello da tutti i nodi (keep_alive: 0)</div>
+      </div>
+    </div>
+    <input x-model="unloadModelName" placeholder="nome modello" class="w-full mb-3 mono text-xs"/>
+    <div class="flex justify-end gap-2">
+      <button @click="showUnload=false" class="btn">Chiudi</button>
+      <button @click="doUnload()" class="btn danger">Libera VRAM</button>
+    </div>
+    <pre x-show="unloadReport" class="terminal mt-3" x-text="unloadReport"></pre>
+  </div>
+</div>
+
+<!-- Export modal -->
+<div x-show="showExport" x-cloak class="modal-backdrop">
+  <div class="modal-card modal-card-sm">
+    <div class="flex items-center gap-3 mb-3">
+      <div class="icon-chip icon-blue">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="M7 10l5 5 5-5"></path><path d="M12 15V3"></path></svg>
+      </div>
+      <div>
+        <h3 class="card-title">Esporta configurazione YAML</h3>
+        <div class="card-sub">Backup dei nodi configurati in formato Olla-compatibile</div>
+      </div>
+    </div>
+    <label class="flex items-start gap-2 text-xs text-slate-300 cursor-pointer mb-3">
+      <input type="checkbox" x-model="exportIncludeKeys" class="w-4 h-4 mt-0.5"/>
+      <span>Includi le API key dei nodi nel file<br><span class="text-[11px] text-amber-300/80">Attenzione: il file conterrà credenziali in chiaro. Usalo solo per backup sicuri.</span></span>
+    </label>
+    <div class="flex justify-end gap-2">
+      <button @click="showExport=false" class="btn">Annulla</button>
+      <button @click="exportYaml()" class="btn primary">Scarica YAML</button>
+    </div>
+  </div>
+</div>
+
+<!-- API key modal -->
+<div x-show="showApiKeyModal" x-cloak class="modal-backdrop">
+  <div class="modal-card modal-card-sm">
+    <div class="flex items-center gap-3 mb-3">
+      <div class="icon-chip icon-blue">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg>
+      </div>
+      <div>
+        <h3 class="card-title" x-text="apiKeyModalMode === 'client' ? 'API key OllamaBrain' : 'API key nodo'"></h3>
+        <div class="card-sub" x-text="apiKeyModalMode === 'client' ? 'Salvata solo in questo browser (localStorage)' : 'Per il nodo ' + ((apiKeyModalNode && apiKeyModalNode.name) || '')"></div>
+      </div>
+    </div>
+    <input x-model="apiKeyModalValue" type="password" autocomplete="new-password" class="w-full mb-2 mono"
+           :placeholder="apiKeyModalMode === 'client' ? 'vuoto per rimuoverla da questo browser' : 'vuoto per rimuovere la key dal nodo'"
+           @keydown.enter="saveApiKeyModal()"/>
+    <div x-show="apiKeyModalError" x-cloak class="text-xs text-red-300 mb-2" x-text="apiKeyModalError"></div>
+    <div class="flex justify-end gap-2">
+      <button @click="closeApiKeyModal()" class="btn">Annulla</button>
+      <button @click="saveApiKeyModal()" class="btn primary" :disabled="apiKeyModalBusy">Salva</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit node modal -->
+<div x-show="showEditNode" x-cloak class="modal-backdrop">
+  <div class="modal-card">
+    <div class="flex items-center gap-3 mb-4">
+      <div class="icon-chip icon-blue">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+      </div>
+      <div>
+        <h3 class="card-title">Modifica nodo</h3>
+        <div class="card-sub" x-text="editNode ? 'Nodo: ' + (editNode.name || ('#' + editNode.id)) : ''"></div>
+      </div>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+      <div>
+        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Nome</label>
+        <input x-model="editNodeForm.name" class="w-full" placeholder="nome nodo"/>
+      </div>
+      <div>
+        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Priorità</label>
+        <input x-model="editNodeForm.priority" type="number" class="w-full"/>
+      </div>
+      <div class="sm:col-span-2">
+        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">URL nodo</label>
+        <input x-model="editNodeForm.url" class="w-full mono" placeholder="http://host:11434"/>
+      </div>
+      <div>
+        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Intervallo check (s)</label>
+        <input x-model="editNodeForm.check_interval" type="number" min="5" class="w-full"/>
+      </div>
+      <div>
+        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Timeout check (s)</label>
+        <input x-model="editNodeForm.check_timeout" type="number" min="1" class="w-full"/>
+      </div>
+      <div class="sm:col-span-2">
+        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">API key nodo (opzionale)</label>
+        <input x-model="editNodeForm.api_key" type="password" autocomplete="new-password" class="w-full mono"
+               :placeholder="(editNode && editNode.has_api_key) ? 'lascia vuoto per mantenere la key attuale' : 'nessuna key configurata'"/>
+        <div class="text-[10px] text-slate-500 mt-1">Per rimuovere la key esistente usa il pulsante "API Key" nella riga del nodo.</div>
+      </div>
+      <div class="sm:col-span-2 flex flex-wrap gap-x-5 gap-y-2">
+        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+          <input type="checkbox" x-model="editNodeForm.insecure_skip_verify" class="w-4 h-4"/>
+          Ignora verifica TLS (insecure_skip_verify)
+        </label>
+        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+          <input type="checkbox" x-model="editNodeForm.enabled" class="w-4 h-4"/>
+          Nodo abilitato
+        </label>
+      </div>
+      <div x-show="editNodeError" x-cloak class="sm:col-span-2 text-xs text-red-300 bg-red-500/10 border border-red-500/25 rounded-lg px-3 py-2" x-text="editNodeError"></div>
+    </div>
+    <div class="flex justify-end gap-2 pt-4">
+      <button type="button" @click="closeEditNode()" class="btn">Annulla</button>
+      <button type="button" @click="saveEditNode()" class="btn primary" :disabled="editNodeBusy" x-text="editNodeBusy ? 'Salvataggio...' : 'Salva modifiche'"></button>
+    </div>
+  </div>
+</div>
+
+<!-- Playground / Test modal -->
+<div x-show="showPlayground" x-cloak class="modal-backdrop">
+  <div class="modal-card modal-card-lg">
+    <div class="flex items-center gap-3 mb-4">
+      <div class="icon-chip icon-violet">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14l11-7z"></path></svg>
+      </div>
+      <div>
+        <h3 class="card-title">Test / Playground</h3>
+        <div class="card-sub">Invia un prompt di test al cluster e verifica routing, retry, cap, TTFT e tok/s</div>
+      </div>
+      <button type="button" class="btn btn-sm ml-auto" @click="closePlayground()">Chiudi</button>
+    </div>
+    <div class="space-y-3 text-sm">
+      <div class="flex flex-wrap items-end gap-3">
+        <div class="flex-1 min-w-[220px]">
+          <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Modello</label>
+          <select x-model="pgModel" @change="onPlaygroundModelChange()" class="w-full mono text-xs">
+            <option value="">Seleziona un modello…</option>
+            <template x-for="m in playgroundModels" :key="'pgm' + m.name">
+              <option :value="m.name" x-text="m.name + (m.kind ? ' · ' + m.kind : '')"></option>
+            </template>
+          </select>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" class="range-btn" :class="pgMode === 'chat' ? 'active' : ''" @click="setPlaygroundMode('chat')">Chat</button>
+          <button type="button" class="range-btn" :class="pgMode === 'embedding' ? 'active' : ''" @click="setPlaygroundMode('embedding')">Embedding</button>
+        </div>
+      </div>
+      <div>
+        <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5" x-text="pgMode === 'embedding' ? 'Testo da embeddare' : 'Prompt di test'"></label>
+        <textarea x-model="pgPrompt" rows="4" class="w-full text-xs" :placeholder="pgMode === 'embedding' ? 'es. testo da trasformare in vettore' : 'es. Rispondi con una frase di saluto.'"></textarea>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" class="btn primary" :disabled="pgBusy || !pgModel || !pgPrompt" @click="sendPlayground()" x-text="pgBusy ? 'Invio in corso...' : 'Invia test'"></button>
+        <span class="text-[11px] text-slate-500" x-show="pgBusy">Attendo risposta dal cluster…</span>
+      </div>
+      <div x-show="pgError" x-cloak class="text-xs text-red-300 bg-red-500/10 border border-red-500/25 rounded-lg px-3 py-2" x-text="pgError"></div>
+      <div x-show="pgResult.ran || pgBusy" x-cloak class="space-y-2">
+        <div class="pg-meta">
+          <span class="pg-chip">Nodo <b class="mono" x-text="pgResult.node || '—'"></b></span>
+          <span class="pg-chip">Retry <b class="mono" x-text="pgResult.retries != null && pgResult.retries !== '' ? pgResult.retries : '—'"></b></span>
+          <span class="pg-chip">Capped <b class="mono" x-text="pgResult.capped || 'no'"></b></span>
+          <span class="pg-chip">TTFT <b class="mono" x-text="formatMs(pgResult.ttft_ms)"></b></span>
+          <span class="pg-chip" x-show="pgResult.latency_ms != null">Totale <b class="mono" x-text="formatMs(pgResult.latency_ms)"></b></span>
+          <span class="pg-chip" x-show="pgResult.tok_s != null">Tok/s <b class="mono" x-text="pgResult.tok_s != null ? pgResult.tok_s.toFixed(1) : '—'"></b></span>
+          <span class="pg-chip" x-show="pgResult.tokens != null">Token <b class="mono" x-text="pgResult.tokens"></b></span>
+          <span class="pg-chip" x-show="pgResult.dims != null">Dim <b class="mono" x-text="pgResult.dims"></b></span>
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[11px] uppercase tracking-wider font-bold text-slate-500" x-text="pgMode === 'embedding' ? 'Vettore (anteprima)' : 'Risposta'"></span>
+            <button type="button" class="copy-btn" @click="copyText(pgResult.text, 'risposta')" title="Copia risposta">Copia ⧉</button>
+          </div>
+          <pre class="terminal pg-output" x-text="pgResult.text || (pgBusy ? '...' : 'Nessun contenuto')"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Chart tooltip -->
+<div x-show="chartTip" x-cloak class="chart-tip" :style="chartTip ? ('left:' + chartTip.left + 'px;top:' + chartTip.top + 'px') : ''" x-text="chartTip ? chartTip.text : ''"></div>
+
+<!-- Confirm modal -->
+<div x-show="confirmState.open" x-cloak class="modal-backdrop">
+  <div class="modal-card modal-card-sm">
+    <div class="flex items-start gap-3 mb-3">
+      <div class="icon-chip" :style="confirmState.danger ? 'background:rgba(239,68,68,.14);color:#f87171' : 'background:rgba(59,130,246,.16);color:#60a5fa'">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"></path><path d="M12 17h.01"></path><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg>
+      </div>
+      <div>
+        <h3 class="card-title" x-text="confirmState.title"></h3>
+        <div class="card-sub whitespace-pre-line" x-text="confirmState.message"></div>
+      </div>
+    </div>
+    <div class="flex justify-end gap-2">
+      <button @click="closeConfirm()" class="btn">Annulla</button>
+      <button @click="runConfirm()" class="btn" :class="confirmState.danger ? 'danger' : 'primary'" x-text="confirmState.label"></button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast stack -->
+<div class="toast-wrap" x-show="toasts.length" x-cloak>
+  <template x-for="t of toasts" :key="t.id">
+    <div class="toast" :class="t.type === 'ok' ? 'toast-ok' : (t.type === 'err' ? 'toast-err' : 'toast-info')">
+      <span class="flex-1 whitespace-pre-line" x-text="t.message"></span>
+      <button class="toast-close" @click="dismissToast(t.id)" aria-label="Chiudi">×</button>
+    </div>
+  </template>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
