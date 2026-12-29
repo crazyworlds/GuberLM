@@ -52,7 +52,7 @@
       </div>
       <button type="button" class="status-pill status-pill-ok" x-show="!(statusBadge.offline_nodes || statusBadge.quarantined_nodes || statusBadge.alerts_last_hour)" x-cloak :title="'Nessun problema rilevato nel cluster'">
         <span class="dot dot-on" style="width:6px;height:6px"></span>
-        <span>tutto ok</span>
+        <span x-text="t('all_ok')">tutto ok</span>
       </button>
       <span class="hidden lg:inline-flex items-center gap-2 text-[11px] text-slate-500 mr-1">
         <span class="dot dot-on" style="width:6px;height:6px"></span>
