@@ -21,10 +21,10 @@ def _int_env(name, default):
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.environ.get("DATA_DIR", os.path.join(_PROJECT_ROOT, "data"))
 DB_PATH = (os.environ.get("DB_PATH", "").strip()
-           or os.path.join(DATA_DIR, "ollabrain.db"))
+           or os.path.join(DATA_DIR, "guberlm.db"))
 HOST = os.environ.get("HOST", "0.0.0.0")
 PORT = _int_env("PORT", 8000)
 
 # Bootstrap/emergency inbound API key (env-only source accepted alongside the
-# DB-managed setting OLLABRAIN_API_KEY).
-OLLABRAIN_API_KEY = os.environ.get("OLLABRAIN_API_KEY", "").strip()
+# DB-managed setting GUBERLM_API_KEY).
+GUBERLM_API_KEY = os.environ.get("GUBERLM_API_KEY", "").strip()

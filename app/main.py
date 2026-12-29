@@ -1,4 +1,4 @@
-"""OllamaBrain FastAPI application: wiring, auth middleware and lifespan."""
+"""GuberLM FastAPI application: wiring, auth middleware and lifespan."""
 
 import asyncio
 import hmac
@@ -25,7 +25,7 @@ from .routers import telemetry as telemetry_router
 
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
 
-app = FastAPI(title="OllamaBrain")
+app = FastAPI(title="GuberLM")
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.include_router(chat_router)
 app.include_router(embeddings_router)
@@ -54,10 +54,10 @@ def _extract_inbound_api_key(request: Request):
 def _inbound_api_keys():
     """Accepted keys: env bootstrap key (always) plus DB-managed key if set."""
     keys = []
-    env_key = (config.OLLABRAIN_API_KEY or "").strip()
+    env_key = (config.GUBERLM_API_KEY or "").strip()
     if env_key:
         keys.append(env_key)
-    db_key = str(settings.get("OLLABRAIN_API_KEY") or "").strip()
+    db_key = str(settings.get("GUBERLM_API_KEY") or "").strip()
     if db_key and db_key not in keys:
         keys.append(db_key)
     return keys

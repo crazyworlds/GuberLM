@@ -311,9 +311,9 @@ SETTINGS = (
           "SQLITE_READ_CACHE_SIZE_KB", min=0, max=1000000, restart_required=True),
 
     # ----- security -----
-    _spec("OLLABRAIN_API_KEY", "str", "security", "API key in ingresso",
-          "Chiave Bearer per le API di OllamaBrain. Vuota disabilita l'auth (resta valida l'eventuale chiave env di bootstrap).",
-          "OLLABRAIN_API_KEY", secret=True, allow_empty=True),
+    _spec("GUBERLM_API_KEY", "str", "security", "API key in ingresso",
+          "Chiave Bearer per le API di GuberLM. Vuota disabilita l'auth (resta valida l'eventuale chiave env di bootstrap).",
+          "GUBERLM_API_KEY", secret=True, allow_empty=True),
 
     # ----- logging -----
     _spec("LOG_LEVEL", "str", "logging", "Livello log",

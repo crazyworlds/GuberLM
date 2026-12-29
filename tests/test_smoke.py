@@ -1,5 +1,5 @@
 """
-Async smoke tests for OllamaBrain using mock Ollama servers.
+Async smoke tests for GuberLM using mock Ollama servers.
 
 Run with: python -m pytest tests/ -v
 """
@@ -76,9 +76,9 @@ def run_test(body):
         from app import config
 
         # Isolate every test: fresh writable DATA_DIR + DB file.
-        d = tempfile.mkdtemp(prefix="ollabrain-test-")
+        d = tempfile.mkdtemp(prefix="guberlm-test-")
         config.DATA_DIR = d
-        config.DB_PATH = os.path.join(d, "ollabrain.db")
+        config.DB_PATH = os.path.join(d, "guberlm.db")
 
         async with app.main.lifespan(app.main.app):
             transport = ASGITransport(app=app.main.app)
@@ -181,7 +181,7 @@ def test_chat_defaults_and_streaming():
         opts = mock.calls[0][1]["options"]
         assert opts.get("num_predict") == 32768
         assert opts.get("num_ctx") == 32768
-        assert r.headers.get("X-OllamaBrain-Request-Id")
+        assert r.headers.get("X-GuberLM-Request-Id")
 
     run_test(_go)
 
@@ -454,8 +454,8 @@ def test_native_embed_proxy():
         j = r.json()
         assert len(j["embeddings"]) == 2
         assert j["embeddings"][0] == [0.1, 0.2, 0.3]
-        assert r.headers.get("X-OllamaBrain-Node") == "embed-node"
-        assert r.headers.get("X-OllamaBrain-Request-Id")
+        assert r.headers.get("X-GuberLM-Node") == "embed-node"
+        assert r.headers.get("X-GuberLM-Request-Id")
         assert mock.calls[0][0] == "/api/embed"
         assert mock.calls[0][1]["model"] == "nomic-embed-text"
         assert mock.calls[0][1]["input"] == ["hello", "world"]
@@ -546,8 +546,8 @@ def test_embedding_failover_on_upstream_400():
         r = await c.post("/api/embed", json={
             "model": "nomic-embed-text", "input": "hello"})
         assert r.status_code == 200, r.text
-        assert r.headers.get("X-OllamaBrain-Node") == "node-b"
-        assert r.headers.get("X-OllamaBrain-Retries") == "1"
+        assert r.headers.get("X-GuberLM-Node") == "node-b"
+        assert r.headers.get("X-GuberLM-Retries") == "1"
         assert len(mA.calls) == 1 and len(mB.calls) == 1
 
     run_test(_go)
@@ -565,14 +565,14 @@ def test_limit_learning_same_node_retry():
         assert len(mock.calls) == 2
         assert mock.calls[0][1]["options"]["num_predict"] == 32768
         assert mock.calls[1][1]["options"]["num_predict"] == 8192
-        assert "num_predict" in r.headers.get("X-OllamaBrain-Capped", "")
+        assert "num_predict" in r.headers.get("X-GuberLM-Capped", "")
 
         # Subsequent request is capped up front (single upstream call).
         r2 = await c.post("/api/chat", json={"model": PROBE_MODEL, "stream": True})
         assert r2.status_code == 200, r2.text
         assert len(mock.calls) == 3
         assert mock.calls[2][1]["options"]["num_predict"] == 8192
-        assert "num_predict" in r2.headers.get("X-OllamaBrain-Capped", "")
+        assert "num_predict" in r2.headers.get("X-GuberLM-Capped", "")
 
     run_test(_go)
 
@@ -590,7 +590,7 @@ def test_limit_failover_prefers_other_node():
         assert mA.calls[0][1]["options"]["num_predict"] == 32768
         assert len(mB.calls) == 1
         assert mB.calls[0][1]["options"]["num_predict"] == 32768
-        assert r.headers.get("X-OllamaBrain-Node") == "node-b"
+        assert r.headers.get("X-GuberLM-Node") == "node-b"
 
     run_test(_go)
 
@@ -624,7 +624,7 @@ def test_priority_higher_wins():
         await register_node(app.main.app, url_high, name="high", priority=100)
         r = await c.post("/api/chat", json={"model": PROBE_MODEL, "stream": False})
         assert r.status_code == 200, r.text
-        assert r.headers.get("X-OllamaBrain-Node") == "high"
+        assert r.headers.get("X-GuberLM-Node") == "high"
         assert len(mHigh.calls) == 1 and len(mLow.calls) == 0
 
     run_test(_go)
@@ -644,8 +644,8 @@ def test_parallel_inflight_distributes_load():
         assert r1.status_code == 200 and r2.status_code == 200
         assert len(mA.calls) == 1, f"node-a calls={len(mA.calls)}"
         assert len(mB.calls) == 1, f"node-b calls={len(mB.calls)}"
-        nodes_used = {r1.headers.get("X-OllamaBrain-Node"),
-                      r2.headers.get("X-OllamaBrain-Node")}
+        nodes_used = {r1.headers.get("X-GuberLM-Node"),
+                      r2.headers.get("X-GuberLM-Node")}
         assert nodes_used == {"node-a", "node-b"}
         # In-flight counters return to zero after streams complete.
         dash = await c.get("/api/dashboard")
@@ -788,7 +788,7 @@ def test_stream_error_first_line_failover():
         assert r.status_code == 200, r.text
         assert "hello" in r.text and "world" in r.text
         assert "upstream exploded" not in r.text
-        assert r.headers.get("X-OllamaBrain-Node") == "node-b"
+        assert r.headers.get("X-GuberLM-Node") == "node-b"
         assert len(mA.calls) == 1 and len(mB.calls) == 1
 
         # OpenAI streaming also fails over before the first SSE chunk.
@@ -840,7 +840,7 @@ def test_oom_failover_and_cooldown():
         await register_node(app.main.app, url_b, name="node-b", priority=100)
         r = await c.post("/api/chat", json={"model": PROBE_MODEL, "stream": True})
         assert r.status_code == 200, r.text
-        assert r.headers.get("X-OllamaBrain-Node") == "node-b"
+        assert r.headers.get("X-GuberLM-Node") == "node-b"
         dash = await c.get("/api/dashboard")
         perf = [p for p in dash.json()["performance"]
                 if p["node"] == "node-a" and p["model"] == PROBE_MODEL]
@@ -1247,8 +1247,8 @@ def test_connect_error_sets_short_node_cooldown_for_all_models():
 
         r = await c.post("/api/chat", json={"model": PROBE_MODEL, "stream": True})
         assert r.status_code == 200, r.text
-        assert r.headers.get("X-OllamaBrain-Node") == "node-b"
-        assert r.headers.get("X-OllamaBrain-Retries") == "1"
+        assert r.headers.get("X-GuberLM-Node") == "node-b"
+        assert r.headers.get("X-GuberLM-Retries") == "1"
         assert router.node_in_cooldown(nid_a)
         assert router.node_cooldowns[nid_a] > _time.time() + 1
         assert router.node_cooldowns[nid_a] <= (
@@ -1257,8 +1257,8 @@ def test_connect_error_sets_short_node_cooldown_for_all_models():
         # Another model on the same dead node is skipped without an attempt.
         r2 = await c.post("/api/chat", json={"model": "llama3:chat", "stream": True})
         assert r2.status_code == 200, r2.text
-        assert r2.headers.get("X-OllamaBrain-Node") == "node-b"
-        assert r2.headers.get("X-OllamaBrain-Retries") == "0"
+        assert r2.headers.get("X-GuberLM-Node") == "node-b"
+        assert r2.headers.get("X-GuberLM-Retries") == "0"
         assert len(mA.calls) == 0 and len(mB.calls) == 2
 
         # A successful health check clears the node cooldown. The worker
@@ -1465,8 +1465,8 @@ def test_config_env_overrides():
     code = (
         "import asyncio, os, tempfile\n"
         "from app import config, database, settings\n"
-        "config.DATA_DIR = tempfile.mkdtemp(prefix='ollabrain-env-')\n"
-        "config.DB_PATH = os.path.join(config.DATA_DIR, 'ollabrain.db')\n"
+        "config.DATA_DIR = tempfile.mkdtemp(prefix='guberlm-env-')\n"
+        "config.DB_PATH = os.path.join(config.DATA_DIR, 'guberlm.db')\n"
         "async def _init():\n"
         "    db = await database.init_db(config.DB_PATH)\n"
         "    await db.close()\n"
@@ -1627,7 +1627,7 @@ def test_live_endpoint_shape_and_window_usage():
             active = j["active_requests"]
             assert any(a["id"] == "test-active" and a["node_name"] == "live-node" and a["elapsed_ms"] >= 1000
                        for a in active)
-            assert any(x["id"] == r.headers.get("X-OllamaBrain-Request-Id") for x in j["recent_requests"])
+            assert any(x["id"] == r.headers.get("X-GuberLM-Request-Id") for x in j["recent_requests"])
         finally:
             state.router.end_request("test-active")
 
@@ -1763,7 +1763,7 @@ def test_response_filter_blocks_quarantines_and_fails_over():
         r = await c.post("/api/chat", json=body)
         assert r.status_code == 200, r.text
         assert r.json()["message"]["content"] == "mock response"
-        assert r.headers.get("X-OllamaBrain-Node") == "benign-node"
+        assert r.headers.get("X-GuberLM-Node") == "benign-node"
         assert "evil" not in r.text
         assert _chat_calls(poison_mock) == 1
         assert _chat_calls(benign_mock) == 1
@@ -1790,7 +1790,7 @@ def test_response_filter_blocks_quarantines_and_fails_over():
         # Next request must not touch the quarantined node at all.
         r1 = await c.post("/api/chat", json=body)
         assert r1.status_code == 200
-        assert r1.headers.get("X-OllamaBrain-Node") == "benign-node"
+        assert r1.headers.get("X-GuberLM-Node") == "benign-node"
         assert _chat_calls(poison_mock) == 1
 
         # Manual release from quarantine is available.
@@ -1821,7 +1821,7 @@ def test_response_filter_blocks_streaming_and_fails_over():
         assert r.status_code == 200, r.text
         assert "[DONE]" in r.text
         assert "evil" not in r.text and "BADCODE-X92DDR" not in r.text
-        assert r.headers.get("X-OllamaBrain-Node") == "benign-node"
+        assert r.headers.get("X-GuberLM-Node") == "benign-node"
         events = _sse_events(r.text)
         streamed = "".join(
             ((e.get("choices") or [{}])[0].get("delta") or {}).get("content") or ""
@@ -1848,7 +1848,7 @@ def test_response_filter_blocks_streaming_and_fails_over():
         assert r2.status_code == 200, r2.text
         assert "evil" not in r2.text and "BADCODE-X92DDR" not in r2.text
         assert "hello " in r2.text and "world" in r2.text
-        assert r2.headers.get("X-OllamaBrain-Node") == "benign-node"
+        assert r2.headers.get("X-GuberLM-Node") == "benign-node"
 
     run_test(_go)
 

@@ -35,9 +35,9 @@ def _run_test(body, data_dir=None):
     async def _go():
         from app import config
 
-        directory = data_dir or tempfile.mkdtemp(prefix="ollabrain-test-")
+        directory = data_dir or tempfile.mkdtemp(prefix="guberlm-test-")
         config.DATA_DIR = directory
-        config.DB_PATH = os.path.join(directory, "ollabrain.db")
+        config.DB_PATH = os.path.join(directory, "guberlm.db")
         async with app.main.lifespan(app.main.app):
             transport = ASGITransport(app=app.main.app)
             async with AsyncClient(transport=transport, base_url="http://test") as client:
@@ -59,9 +59,9 @@ def test_settings_get_lists_metadata_and_defaults():
         for forbidden in ("DB_PATH", "DATA_DIR", "HOST", "PORT"):
             assert forbidden not in by_key
         # Secret settings are exposed masked.
-        assert by_key["OLLABRAIN_API_KEY"]["secret"] is True
-        assert by_key["OLLABRAIN_API_KEY"]["value"] == ""
-        assert by_key["OLLABRAIN_API_KEY"]["advanced"] is False
+        assert by_key["GUBERLM_API_KEY"]["secret"] is True
+        assert by_key["GUBERLM_API_KEY"]["value"] == ""
+        assert by_key["GUBERLM_API_KEY"]["advanced"] is False
         assert by_key["SQLITE_SYNCHRONOUS"]["choices"] == [
             "OFF", "NORMAL", "FULL", "EXTRA"]
         # Tuning-only parameters are flagged for the dedicated UI tab.
@@ -187,7 +187,7 @@ def test_settings_reset_to_fallback():
 
 
 def test_settings_persist_across_restart():
-    directory = tempfile.mkdtemp(prefix="ollabrain-test-")
+    directory = tempfile.mkdtemp(prefix="guberlm-test-")
 
     async def _write(c):
         r = await c.patch("/api/settings", json={
@@ -288,14 +288,14 @@ def test_settings_api_key_db_auth_masking_and_bootstrap():
     async def _go(c):
         from app import config
 
-        r = await c.patch("/api/settings", json={"OLLABRAIN_API_KEY": "db-secret-123"})
+        r = await c.patch("/api/settings", json={"GUBERLM_API_KEY": "db-secret-123"})
         assert r.status_code == 200, r.text
         assert "db-secret-123" not in r.text
         by_key = {s["key"]: s for s in r.json()["settings"]}
-        assert by_key["OLLABRAIN_API_KEY"]["secret"] is True
-        assert by_key["OLLABRAIN_API_KEY"]["value"] == ""
-        assert by_key["OLLABRAIN_API_KEY"]["has_value"] is True
-        assert by_key["OLLABRAIN_API_KEY"]["source"] == "db"
+        assert by_key["GUBERLM_API_KEY"]["secret"] is True
+        assert by_key["GUBERLM_API_KEY"]["value"] == ""
+        assert by_key["GUBERLM_API_KEY"]["has_value"] is True
+        assert by_key["GUBERLM_API_KEY"]["source"] == "db"
 
         # Auth now enforced by the DB key.
         denied = await c.get("/api/settings")
@@ -310,20 +310,20 @@ def test_settings_api_key_db_auth_masking_and_bootstrap():
         assert hist.status_code == 200
         assert "db-secret-123" not in hist.text
         entry = [h for h in hist.json()["history"]
-                 if h["key"] == "OLLABRAIN_API_KEY"][0]
+                 if h["key"] == "GUBERLM_API_KEY"][0]
         assert entry["new_value"] == "••••"
 
         # Export excludes secrets unless requested explicitly.
         exp = await c.get("/api/export/settings", headers=auth)
         assert exp.status_code == 200
-        assert "OLLABRAIN_API_KEY" not in exp.json()["settings"]
+        assert "GUBERLM_API_KEY" not in exp.json()["settings"]
         exp_secret = await c.get(
             "/api/export/settings?include_secrets=true", headers=auth)
-        assert exp_secret.json()["settings"]["OLLABRAIN_API_KEY"] == "db-secret-123"
+        assert exp_secret.json()["settings"]["GUBERLM_API_KEY"] == "db-secret-123"
 
         # Env bootstrap key remains accepted alongside the DB key.
-        old_env = config.OLLABRAIN_API_KEY
-        config.OLLABRAIN_API_KEY = "env-bootstrap-key"
+        old_env = config.GUBERLM_API_KEY
+        config.GUBERLM_API_KEY = "env-bootstrap-key"
         try:
             r_db = await c.get("/api/settings", headers=auth)
             assert r_db.status_code == 200
@@ -331,23 +331,23 @@ def test_settings_api_key_db_auth_masking_and_bootstrap():
                 "X-API-Key": "env-bootstrap-key"})
             assert r_env.status_code == 200
         finally:
-            config.OLLABRAIN_API_KEY = old_env
+            config.GUBERLM_API_KEY = old_env
 
         # Reset removes the DB override (fallback env, empty in tests).
-        r = await c.patch("/api/settings", json={"OLLABRAIN_API_KEY": None},
+        r = await c.patch("/api/settings", json={"GUBERLM_API_KEY": None},
                           headers=auth)
         assert r.status_code == 200
         assert (await c.get("/api/settings")).status_code == 200
 
         # Explicit empty DB override disables DB auth when no env key is set.
-        r = await c.patch("/api/settings", json={"OLLABRAIN_API_KEY": "second-key"})
+        r = await c.patch("/api/settings", json={"GUBERLM_API_KEY": "second-key"})
         assert r.status_code == 200
         assert (await c.get("/api/settings")).status_code == 401
-        r = await c.patch("/api/settings", json={"OLLABRAIN_API_KEY": ""},
+        r = await c.patch("/api/settings", json={"GUBERLM_API_KEY": ""},
                           headers={"Authorization": "Bearer second-key"})
         assert r.status_code == 200, r.text
         by_key = {s["key"]: s for s in r.json()["settings"]}
-        assert by_key["OLLABRAIN_API_KEY"]["has_value"] is False
+        assert by_key["GUBERLM_API_KEY"]["has_value"] is False
         assert (await c.get("/api/settings")).status_code == 200
 
     _run_test(_go)
@@ -436,7 +436,7 @@ def test_settings_audit_version_export_import():
 
         # Import merges overrides and validates atomically.
         payload = {
-            "app": "ollabrain", "kind": "settings",
+            "app": "guberlm", "kind": "settings",
             "settings": {"MAX_ATTEMPTS": 4, "COOLDOWN_OOM_SECONDS": 11},
         }
         r = await c.post("/api/import/settings", json=payload)
@@ -543,8 +543,8 @@ def test_settings_env_precedence_and_parsing(monkeypatch):
 def test_settings_migration_v4_preserves_overrides_and_seeds_defaults():
     import sqlite3
 
-    directory = tempfile.mkdtemp(prefix="ollabrain-test-")
-    db_path = os.path.join(directory, "ollabrain.db")
+    directory = tempfile.mkdtemp(prefix="guberlm-test-")
+    db_path = os.path.join(directory, "guberlm.db")
     con = sqlite3.connect(db_path)
     con.executescript("""
         CREATE TABLE app_settings (

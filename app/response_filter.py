@@ -11,7 +11,7 @@ import re
 
 from . import database, settings
 
-logger = logging.getLogger("ollabrain.response_filter")
+logger = logging.getLogger("guberlm.response_filter")
 
 
 def extract_text_from_ollama_payload(obj):

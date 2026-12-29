@@ -1,37 +1,51 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="OllamaBrain">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 80" width="360" height="80" role="img" aria-label="GuberLM - AI Gateway &amp; Router">
   <defs>
-    <linearGradient id="bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#2563eb"/>
-      <stop offset="0.55" stop-color="#4f46e5"/>
-      <stop offset="1" stop-color="#7c3aed"/>
+    <linearGradient id="guber-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1120" />
+      <stop offset="100%" stop-color="#1e293b" />
     </linearGradient>
-    <radialGradient id="glow" cx="0.25" cy="0.15" r="0.85">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
-    </radialGradient>
+    <linearGradient id="guber-accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22d3ee" />
+      <stop offset="50%" stop-color="#6366f1" />
+      <stop offset="100%" stop-color="#a855f7" />
+    </linearGradient>
+    <linearGradient id="guber-ring" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#818cf8" stop-opacity="0.9" />
+    </linearGradient>
+    <linearGradient id="lm-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#22d3ee" />
+      <stop offset="100%" stop-color="#818cf8" />
+    </linearGradient>
   </defs>
-  <rect x="2" y="2" width="60" height="60" rx="17" fill="url(#bg)"/>
-  <rect x="2" y="2" width="60" height="60" rx="17" fill="url(#glow)"/>
-  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="16.25" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.5"/>
-  <g stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" opacity="0.78">
-    <path d="M22 23.5 L32 17.5 L42 23.5"/>
-    <path d="M22 23.5 L19.5 36 L28.5 45.5"/>
-    <path d="M42 23.5 L44.5 36 L35.5 45.5"/>
-    <path d="M19.5 36 L32 31.5 L44.5 36"/>
-    <path d="M32 17.5 L32 31.5"/>
-    <path d="M32 31.5 L28.5 45.5"/>
-    <path d="M32 31.5 L35.5 45.5"/>
+  <rect width="360" height="80" rx="16" fill="url(#guber-bg)" />
+  <rect x="1.5" y="1.5" width="357" height="77" rx="14.5" fill="none" stroke="url(#guber-accent)" stroke-opacity="0.3" stroke-width="1.5" />
+  <g transform="translate(8, 8)">
+    <circle cx="32" cy="32" r="18" fill="none" stroke="url(#guber-ring)" stroke-width="2.2" stroke-opacity="0.7" />
+    <g stroke="url(#guber-accent)" stroke-width="2.6" stroke-linecap="round">
+      <line x1="32" y1="32" x2="32" y2="9" />
+      <line x1="32" y1="32" x2="51.9" y2="20.5" />
+      <line x1="32" y1="32" x2="51.9" y2="43.5" />
+      <line x1="32" y1="32" x2="32" y2="55" />
+      <line x1="32" y1="32" x2="12.1" y2="43.5" />
+      <line x1="32" y1="32" x2="12.1" y2="20.5" />
+    </g>
+    <g fill="#0f172a" stroke="#38bdf8" stroke-width="2">
+      <circle cx="32" cy="9" r="3.4" />
+      <circle cx="51.9" cy="20.5" r="3.4" />
+      <circle cx="51.9" cy="43.5" r="3.4" />
+      <circle cx="32" cy="55" r="3.4" />
+      <circle cx="12.1" cy="43.5" r="3.4" />
+      <circle cx="12.1" cy="20.5" r="3.4" />
+    </g>
+    <circle cx="32" cy="32" r="10.5" fill="url(#guber-accent)" />
+    <circle cx="32" cy="32" r="5" fill="#0b1120" />
+    <circle cx="32" cy="32" r="2.2" fill="#f8fafc" />
   </g>
-  <g fill="#ffffff">
-    <circle cx="32" cy="17.5" r="3.4"/>
-    <circle cx="22" cy="23.5" r="2.7"/>
-    <circle cx="42" cy="23.5" r="2.7"/>
-    <circle cx="19.5" cy="36" r="2.7"/>
-    <circle cx="44.5" cy="36" r="2.7"/>
-    <circle cx="28.5" cy="45.5" r="2.7"/>
-    <circle cx="35.5" cy="45.5" r="2.7"/>
-  </g>
-  <circle cx="32" cy="31.5" r="6.1" fill="#ffffff"/>
-  <circle cx="32" cy="31.5" r="3.1" fill="#4f46e5"/>
-  <circle cx="30.9" cy="30.4" r="1.1" fill="#a5b4fc"/>
+  <text x="88" y="45" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="34" font-weight="800" letter-spacing="1.5">
+    <tspan fill="#f8fafc">GUBER</tspan><tspan fill="url(#lm-grad)">LM</tspan>
+  </text>
+  <text x="90" y="62" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" letter-spacing="2.8" fill="#94a3b8">
+    AI GATEWAY &amp; ROUTER
+  </text>
 </svg>

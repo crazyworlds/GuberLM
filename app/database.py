@@ -14,7 +14,7 @@ from . import config, settings
 from .url_utils import normalize_node_url
 
 _UNSET = object()
-_ACTIVE_TX = contextvars.ContextVar("ollabrain_db_tx", default=None)
+_ACTIVE_TX = contextvars.ContextVar("guberlm_db_tx", default=None)
 _WRITE_LOCKS = weakref.WeakKeyDictionary()
 
 
@@ -377,7 +377,7 @@ _INITIAL_SETTINGS_DEFAULTS = {
     "SQLITE_WAL_AUTOCHECKPOINT": 1000,
     "SQLITE_READ_POOL_SIZE": 2,
     "SQLITE_READ_CACHE_SIZE_KB": 8000,
-    "OLLABRAIN_API_KEY": "",
+    "GUBERLM_API_KEY": "",
     "LOG_LEVEL": "INFO",
     "EWMA_ALPHA": 0.3,
     "FALLBACK_LIMIT_REDUCTION_RATIO": 0.5,

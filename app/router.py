@@ -537,13 +537,13 @@ def adapt_payload(router: Router, node_id, model, payload, explicit_vals=None):
 
 def response_headers(request_id, node_name, retries, latency_ms, capped=None):
     h = {
-        "X-OllamaBrain-Request-Id": str(request_id),
-        "X-OllamaBrain-Node": str(node_name or ""),
-        "X-OllamaBrain-Retries": str(retries),
-        "X-OllamaBrain-Latency-Ms": str(int(latency_ms)),
+        "X-GuberLM-Request-Id": str(request_id),
+        "X-GuberLM-Node": str(node_name or ""),
+        "X-GuberLM-Retries": str(retries),
+        "X-GuberLM-Latency-Ms": str(int(latency_ms)),
     }
     if capped:
-        h["X-OllamaBrain-Capped"] = ",".join(sorted(set(capped)))
+        h["X-GuberLM-Capped"] = ",".join(sorted(set(capped)))
     return h
 
 

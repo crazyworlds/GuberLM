@@ -1,11 +1,11 @@
-"""Pytest fixtures and mock Ollama server for OllamaBrain tests."""
+"""Pytest fixtures and mock Ollama server for GuberLM tests."""
 
 import os
 import tempfile
 
 # Use a writable temp dir for the SQLite DB (host has no /app). Must be set
 # before app.main/config is imported so config.DATA_DIR picks it up.
-os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="ollabrain-test-")
+os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="guberlm-test-")
 
 import json
 import threading

@@ -1,7 +1,7 @@
 (function(){
   const nativeFetch = window.fetch.bind(window);
   function currentKey(){
-    try { return localStorage.getItem('ollabrain_api_key') || ''; } catch(e){ return ''; }
+    try { return localStorage.getItem('guberlm_api_key') || ''; } catch(e){ return ''; }
   }
   window.fetch = async function(input, init){
     const key = currentKey();
@@ -40,7 +40,7 @@ function app(){
       {key: 'tps', label: 'Token/s'},
       {key: 'latency', label: 'Latenza'},
     ],
-    collapsed: {},
+    collapsed: {'hist-nodeperf': true, 'hist-modelperf': true},
     statusBadge: {offline_nodes: 0, quarantined_nodes: 0, alerts_last_hour: 0, total_nodes: 0, online_nodes: 0},
     expanded: {},
     recentFilterModel: "", recentFilterNode: "", recentOnlyProblems: false,
@@ -179,7 +179,7 @@ function app(){
       try{ localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value)); }catch(e){}
     },
     loadPrefs(){
-      const prefs = this.lsGet('ollabrain_ui', null);
+      const prefs = this.lsGet('guberlm_ui', null);
       if(!prefs || typeof prefs !== 'object') return;
       const validWindows = this.liveWindowOptions.map(o => o.seconds);
       const validRefresh = this.liveRefreshOptions.map(o => o.seconds);
@@ -191,7 +191,7 @@ function app(){
       if(validHours.includes(Number(prefs.historyHours))) this.historyHours = Number(prefs.historyHours);
       if(validMetrics.includes(prefs.liveChartMetric)) this.liveChartMetric = prefs.liveChartMetric;
       if(validMetrics.includes(prefs.historyChartMetric)) this.historyChartMetric = prefs.historyChartMetric;
-      if(prefs.collapsed && typeof prefs.collapsed === 'object') this.collapsed = prefs.collapsed;
+      if(prefs.collapsed && typeof prefs.collapsed === 'object') this.collapsed = Object.assign({}, this.collapsed, prefs.collapsed);
       ['modelSearch','modelKindFilter','perfSearch','perfKindFilter','recentFilterModel','recentFilterNode','liveFilterModel','liveFilterNode'].forEach(k => {
         if(typeof prefs[k] === 'string') this[k] = prefs[k];
       });
@@ -199,7 +199,7 @@ function app(){
       this.liveOnlyProblems = !!prefs.liveOnlyProblems;
     },
     savePrefs(){
-      this.lsSet('ollabrain_ui', JSON.stringify({
+      this.lsSet('guberlm_ui', JSON.stringify({
         liveWindowSeconds: this.liveWindowSeconds,
         liveRefreshSeconds: this.liveRefreshSeconds,
         historyHours: this.historyHours,
@@ -259,7 +259,7 @@ function app(){
       this.loadPrefs();
       let initial = (location.hash || '').replace('#', '');
       if(!this.validTab(initial)){
-        const stored = this.lsGet('ollabrain_tab', 'live');
+        const stored = this.lsGet('guberlm_tab', 'live');
         initial = this.validTab(stored) ? stored : 'live';
       }
       this.tab = initial;
@@ -398,7 +398,7 @@ function app(){
     switchTab(t, fromHash){
       if(!this.validTab(t)) return;
       this.tab = t;
-      this.lsSet('ollabrain_tab', JSON.stringify(t));
+      this.lsSet('guberlm_tab', JSON.stringify(t));
       if(!fromHash){
         try{ history.replaceState(null, '', '#' + t); }catch(e){ location.hash = t; }
       }
@@ -502,7 +502,7 @@ function app(){
         if(j.restart_required && j.restart_required.length){
           this.notify('Riavvio necessario per: ' + j.restart_required.join(', '), 'info', 8000);
         }
-        if((j.changed || []).includes('OLLABRAIN_API_KEY')){
+        if((j.changed || []).includes('GUBERLM_API_KEY')){
           this.notify('API key aggiornata: imposta la nuova API Key anche nel browser per continuare', 'info', 9000);
         }
         return j;
@@ -535,7 +535,7 @@ function app(){
         const blob = await r.blob();
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = url; a.download = 'ollabrain-settings.json';
+        a.href = url; a.download = 'guberlm-settings.json';
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(()=>URL.revokeObjectURL(url), 1000);
         this.notify('Impostazioni esportate (senza segreti)', 'ok');
@@ -886,9 +886,9 @@ function app(){
       try{
         if(this.pgMode === 'embedding'){
           const r = await fetch('/api/embed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model: model, input: prompt})});
-          res.node = r.headers.get('X-OllamaBrain-Node') || '';
-          res.retries = r.headers.get('X-OllamaBrain-Retries');
-          res.capped = r.headers.get('X-OllamaBrain-Capped') || '';
+          res.node = r.headers.get('X-GuberLM-Node') || '';
+          res.retries = r.headers.get('X-GuberLM-Retries');
+          res.capped = r.headers.get('X-GuberLM-Capped') || '';
           const j = await r.json().catch(() => null);
           if(!r.ok) throw new Error(this.errMessage(j, 'HTTP ' + r.status));
           res.latency_ms = Math.round(performance.now() - t0);
@@ -902,9 +902,9 @@ function app(){
           }
         } else {
           const r = await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model: model, messages: [{role: 'user', content: prompt}], stream: true})});
-          res.node = r.headers.get('X-OllamaBrain-Node') || '';
-          res.retries = r.headers.get('X-OllamaBrain-Retries');
-          res.capped = r.headers.get('X-OllamaBrain-Capped') || '';
+          res.node = r.headers.get('X-GuberLM-Node') || '';
+          res.retries = r.headers.get('X-GuberLM-Retries');
+          res.capped = r.headers.get('X-GuberLM-Capped') || '';
           if(!r.ok){
             const j = await r.json().catch(() => null);
             throw new Error(this.errMessage(j, 'HTTP ' + r.status));
@@ -1028,8 +1028,8 @@ function app(){
       this.apiKeyModalError = '';
       if(this.apiKeyModalMode === 'client'){
         try {
-          if(val) localStorage.setItem('ollabrain_api_key', val);
-          else localStorage.removeItem('ollabrain_api_key');
+          if(val) localStorage.setItem('guberlm_api_key', val);
+          else localStorage.removeItem('guberlm_api_key');
         } catch(e){}
         location.reload();
         return;
@@ -1066,7 +1066,7 @@ function app(){
       const blob = await r.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url; a.download = 'ollabrain-nodes.yaml';
+      a.href = url; a.download = 'guberlm-nodes.yaml';
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(()=>URL.revokeObjectURL(url), 1000);
       this.showExport = false;

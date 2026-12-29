@@ -1,10 +1,15 @@
-# OllamaBrain
+# GuberLM
 
-<img src="app/static/logo.svg" width="64" height="64" alt="OllamaBrain logo">
+<img src="app/static/logo.svg" width="270" height="60" alt="GuberLM - AI Gateway & Router">
 
 *English | [Italiano](README.it.md)*
 
-Orchestrator/load balancer for multi-node Ollama clusters with unified Ollama, OpenAI and Anthropic APIs, an integrated dashboard (Live and History views), SQLite state and YAML import.
+**GuberLM — Orchestrator and load balancer for multi-node Ollama clusters with unified Ollama, OpenAI, and Anthropic APIs.**
+
+Includes an integrated dashboard (Live and History views), SQLite state and YAML import.
+
+> [!WARNING]
+> **Before exposing GuberLM beyond `127.0.0.1`:** enable inbound authentication (`GUBERLM_API_KEY`) and upstream node TLS verification (`OLLAMA_TLS_VERIFY=true`). By default authentication is disabled and node TLS verification is off: this is acceptable for a trusted homelab/LAN, but unsafe for public or untrusted networks. See [Configuration](#configuration).
 
 ## Local quick start
 
@@ -13,7 +18,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
-Without `DATA_DIR`, the database is created at `<project>/data/ollabrain.db`.
+Without `DATA_DIR`, the database is created at `<project>/data/guberlm.db`.
 
 Open `http://127.0.0.1:8000/` for the dashboard.
 
@@ -23,19 +28,16 @@ Open `http://127.0.0.1:8000/` for the dashboard.
 docker compose up -d --build
 ```
 
-The container listens on port 8000, but `docker-compose.yml` publishes it only on `127.0.0.1:8000` (override with `OLLABRAIN_BIND`/`OLLABRAIN_PORT`, e.g. via a `.env` file). SQLite state lives in the `ollabrain_data` volume mounted at `/app/data` (`DATA_DIR=/app/data`).
+The container listens on port 8000, but `docker-compose.yml` publishes it only on `127.0.0.1:8000` (override with `GUBERLM_BIND`/`GUBERLM_PORT`, e.g. via a `.env` file). SQLite state lives in the `guberlm_data` volume mounted at `/app/data` (`DATA_DIR=/app/data`).
 
-**Concurrency / instances**: OllamaBrain handles many concurrent clients in a single asyncio process (shared SQLite write connection with batched, serialized transactional writes). Read/dashboard APIs use a dedicated **read-only** connection pool (`SQLITE_READ_POOL_SIZE`, default 2) in WAL mode, so analytical queries do not block writes; request attempts are also loaded in batches to avoid N+1 queries. Routing state (in-memory nodes, catalog, in-flight, cooldowns, statistics, quarantines, active requests) is process-local: keep `--workers 1` and do not run multiple instances against the same DB; active-active clustering would require shared state or an external DB. The DB uses WAL + `synchronous=NORMAL` and `busy_timeout` to reduce I/O and absorb residual contention.
+**Concurrency / instances**: GuberLM handles many concurrent clients in a single asyncio process (shared SQLite write connection with batched, serialized transactional writes). Read/dashboard APIs use a dedicated **read-only** connection pool (`SQLITE_READ_POOL_SIZE`, default 2) in WAL mode, so analytical queries do not block writes; request attempts are also loaded in batches to avoid N+1 queries. Routing state (in-memory nodes, catalog, in-flight, cooldowns, statistics, quarantines, active requests) is process-local: keep `--workers 1` and do not run multiple instances against the same DB; active-active clustering would require shared state or an external DB. The DB uses WAL + `synchronous=NORMAL` and `busy_timeout` to reduce I/O and absorb residual contention.
 
 ### Portability to another server
 - The project contains no host IPs, hostnames or absolute host paths: UI and assets (`index.html`, `app.css`, `app.js`, `alpine.min.js`, `tailwind.min.js`) are served locally, with no CDN and no build step.
 - `docker compose up -d --build` works on a clean host: on first start the DB is empty and nodes are added from the UI/API or by importing an exported YAML file.
-- Compose project name: `ollabrain`; the default data volume is `ollabrain_data` (with `-p <project>` it becomes `<project>_data`). To migrate state too (nodes, statistics, learned limits, history), copy the Docker volume (or use YAML backup/import for nodes):
-  `docker run --rm -v ollabrain_data:/data -v "$PWD":/backup alpine tar czf /backup/ollabrain-data.tgz -C /data .`
-- If a deployment created before the `ollabrain` project name exists (volume `ollama-orchestrator_ollabrain-data`), copy the data before rebuilding:
-  `docker volume create ollabrain_data && docker run --rm -v ollama-orchestrator_ollabrain-data:/from -v ollabrain_data:/to alpine sh -c 'cp -a /from/. /to/'`
-  and stop the old container (`docker rm -f ollabrain`) before `docker compose up -d --build`.
-- There is no fixed `container_name` and no global volume name: multiple Compose instances can coexist on different hosts or with different `-p <project>` names; host bind address and port are configurable via `OLLABRAIN_BIND`/`OLLABRAIN_PORT`.
+- Compose project name: `guberlm`; the default data volume is `guberlm_data` (with `-p <project>` it becomes `<project>_data`). To migrate state too (nodes, statistics, learned limits, history), copy the Docker volume (or use YAML backup/import for nodes):
+  `docker run --rm -v guberlm_data:/data -v "$PWD":/backup alpine tar czf /backup/guberlm-data.tgz -C /data .`
+- There is no fixed `container_name` and no global volume name: multiple Compose instances can coexist on different hosts or with different `-p <project>` names; host bind address and port are configurable via `GUBERLM_BIND`/`GUBERLM_PORT`.
 - Tests are self-contained (in-process Ollama mocks, no external files required).
 
 ## Configuration
@@ -43,8 +45,8 @@ The container listens on port 8000, but `docker-compose.yml` publishes it only o
 - Adding nodes: UI or `POST /api/nodes` with `{"url": "http://host:11434", "priority": 100}`. An optional per-node `api_key` is supported (`{"api_key": "..."}`), sent upstream as `Authorization: Bearer <key>` on all calls (validation, health check, catalog, inference, pull); it can be set/removed from the UI ("API Key" on the node row) or via `PATCH /api/nodes/{id}` with `{"api_key": ""}`. API responses never expose the key, only `has_api_key: true/false`.
 - YAML import: `POST /api/import/yaml` (raw YAML text or JSON `{"yaml": "..."}`). Supports `discovery.static.endpoints`, `endpoints`, `static.endpoints`; in the UI it is available at the top ("Importa YAML") and in the Nodes section ("Importa YAML Olla"), with a file picker or pasted text. It also accepts `api_key` per endpoint; if an existing node is re-imported without `api_key`, the saved key is preserved.
 - YAML export: `GET /api/export/yaml` excludes API keys by default; use `GET /api/export/yaml?include_api_keys=true` to include them.
-- Inbound auth on OllamaBrain (optional): setting `OLLABRAIN_API_KEY` requires `Authorization: Bearer <key>` (or the `X-API-Key` header) on all APIs (`/api/*`, `/v1/*`, `/models`, `/chat/completions`, `/metrics`); with the variable empty (default) authentication is disabled. `/`, `/static/*` and `/healthz` remain accessible without a key; the dashboard asks for the key on the first 401 and stores it in `localStorage` ("API Key" button). For Prometheus with auth enabled, use `authorization: {type: Bearer, credentials_file: ...}` or `bearer_token_file` in the scrape config.
-- Runtime settings: the dashboard **Impostazioni** (Settings) tab (API `GET /api/settings`, `PATCH /api/settings`), with **Generali** (General) and **Tuning** views (internal/tuning parameters are exposed only in the latter and flagged `advanced` in the API) and collapsible sections, hot-modifies operational constants: health checks, upstream timeouts/TLS, routing and cooldowns, tokens/context, response filter, smart pull, retention and dashboard windows, worker and pull/import concurrency, SQLite tuning, logging, API limits and `OLLABRAIN_API_KEY`. The only sources of truth are the **database** and **environment variables**: the initial schema (migration v5) seeds defaults into `app_settings_defaults`, runtime overrides live in `app_settings` and the audit trail in `app_settings_history`; `app/config.py` holds only bootstrap settings (`DATA_DIR`, `DB_PATH`, `HOST`, `PORT`, plus the emergency env `OLLABRAIN_API_KEY`). Changes apply without restart: `USER_AGENT`, upstream timeouts and `OLLAMA_TLS_VERIFY` recreate the HTTP clients toward nodes (delayed close of old ones so streams are not interrupted), SQLite writer PRAGMAs and the log level apply immediately, worker loops read new intervals on the next cycle. `SQLITE_READ_POOL_SIZE` and `SQLITE_READ_CACHE_SIZE_KB` require a restart (UI badge and `restart_required` field in the response). Precedence: DB override > environment variable > DB default; sending `null` for a key (or using ↺ in the UI) removes the override and falls back to env/DB default. Static/custom parameters (lists such as `RESPONSE_FILTER_TERMS`, `RESPONSE_FILTER_REGEXES`, `SMART_PULL_MODERN_TAGS`) have an empty default in the DB and must be configured by the operator (UI/API or env). For `OLLABRAIN_API_KEY` the DB value is masked in APIs, audit and default export (included only with `?include_secrets=true`); the bootstrap env key is always accepted as an emergency key.
+- Inbound auth on GuberLM (optional): setting `GUBERLM_API_KEY` requires `Authorization: Bearer <key>` (or the `X-API-Key` header) on all APIs (`/api/*`, `/v1/*`, `/models`, `/chat/completions`, `/metrics`); with the variable empty (default) authentication is disabled. `/`, `/static/*` and `/healthz` remain accessible without a key; the dashboard asks for the key on the first 401 and stores it in `localStorage` ("API Key" button). For Prometheus with auth enabled, use `authorization: {type: Bearer, credentials_file: ...}` or `bearer_token_file` in the scrape config.
+- Runtime settings: the dashboard **Impostazioni** (Settings) tab (API `GET /api/settings`, `PATCH /api/settings`), with **Generali** (General) and **Tuning** views (internal/tuning parameters are exposed only in the latter and flagged `advanced` in the API) and collapsible sections, hot-modifies operational constants: health checks, upstream timeouts/TLS, routing and cooldowns, tokens/context, response filter, smart pull, retention and dashboard windows, worker and pull/import concurrency, SQLite tuning, logging, API limits and `GUBERLM_API_KEY`. The only sources of truth are the **database** and **environment variables**: the initial schema (migration v5) seeds defaults into `app_settings_defaults`, runtime overrides live in `app_settings` and the audit trail in `app_settings_history`; `app/config.py` holds only bootstrap settings (`DATA_DIR`, `DB_PATH`, `HOST`, `PORT`, plus the emergency env `GUBERLM_API_KEY`). Changes apply without restart: `USER_AGENT`, upstream timeouts and `OLLAMA_TLS_VERIFY` recreate the HTTP clients toward nodes (delayed close of old ones so streams are not interrupted), SQLite writer PRAGMAs and the log level apply immediately, worker loops read new intervals on the next cycle. `SQLITE_READ_POOL_SIZE` and `SQLITE_READ_CACHE_SIZE_KB` require a restart (UI badge and `restart_required` field in the response). Precedence: DB override > environment variable > DB default; sending `null` for a key (or using ↺ in the UI) removes the override and falls back to env/DB default. Static/custom parameters (lists such as `RESPONSE_FILTER_TERMS`, `RESPONSE_FILTER_REGEXES`, `SMART_PULL_MODERN_TAGS`) have an empty default in the DB and must be configured by the operator (UI/API or env). For `GUBERLM_API_KEY` the DB value is masked in APIs, audit and default export (included only with `?include_secrets=true`); the bootstrap env key is always accepted as an emergency key.
 - Settings audit and export/import: every override change records a row in `app_settings_history` (`GET /api/settings/history?limit=50`), the current version is exposed in `GET /api/settings` and `PATCH` (`version`). `GET /api/export/settings` downloads overrides as JSON (without secrets by default) and `POST /api/import/settings` applies a `{"settings": {...}}` payload atomically with the same validation as the UI (Export/Import buttons in the Settings tab).
 - Priority: higher number = preferred (100 > 20). Changes are immediate and persisted.
 - Default tokens: `num_predict`/`num_ctx` = 32768 when unspecified; `num_ctx` scales to 65536 (>25k estimated tokens) and 131072 (>60k). Explicit client values are respected.
@@ -56,10 +58,13 @@ The container listens on port 8000, but `docker-compose.yml` publishes it only o
 
 Operational defaults live in the DB (`app_settings_defaults`, schema v5) and can be overridden via environment (values in parentheses) or from the Settings tab / `PATCH /api/settings` (precedence: DB override > env > DB default):
 
+<details>
+<summary><strong>Full environment variable reference</strong></summary>
+
 | Group | Variables |
 |---|---|
 | Core / Docker (bootstrap) | `DATA_DIR` (`<project>/data`), `HOST` (`0.0.0.0`), `PORT` (`8000`) |
-| Security | `OLLABRAIN_API_KEY` (empty = inbound auth disabled; env key always accepted as bootstrap, DB override editable from UI/API), `LOG_LEVEL` (`INFO`) |
+| Security | `GUBERLM_API_KEY` (empty = inbound auth disabled; env key always accepted as bootstrap, DB override editable from UI/API), `LOG_LEVEL` (`INFO`) |
 | Tuning / concurrency / API limits | `PULL_CONCURRENCY` (`4`), `IMPORT_CONCURRENCY` (`8`), `ZERO_SUCCESS_FAILURE_THRESHOLD` (`3`), `EWMA_ALPHA` (`0.3`), `FALLBACK_LIMIT_REDUCTION_RATIO` (`0.5`), `TOKEN_CHARS_PER_TOKEN` (`4`), `IMAGE_TOKEN_ESTIMATE` (`1024`), `API_REQUESTS_MAX_LIMIT` (`1000`), `API_ALERTS_MAX_LIMIT` (`1000`) |
 | Nodes / validation | `DEFAULT_PRIORITY` (`100`), `CHECK_INTERVAL_DEFAULT` (`10`), `CHECK_TIMEOUT_DEFAULT` (`5`), `CHECK_INTERVAL_MIN` (`5`), `CHECK_INTERVAL_MAX` (`300`), `NODE_VALIDATE_TIMEOUT` (`8`), `IMPORT_VALIDATE_TIMEOUT` (`5`), `MODEL_CLASSIFY_CACHE_TTL` (`3600`), `MAX_YAML_IMPORT_BYTES` (`1048576`) |
 | Upstream timeouts | `UPSTREAM_CONNECT_TIMEOUT` (`5`), `UPSTREAM_READ_TIMEOUT` (`600`), `UPSTREAM_WRITE_TIMEOUT` (`30`), `UPSTREAM_POOL_TIMEOUT` (`30`) |
@@ -72,9 +77,11 @@ Operational defaults live in the DB (`app_settings_defaults`, schema v5) and can
 | Routing / cooldowns | `PREFER_LOADED_ACROSS_PRIORITIES` (`false`), `ALLOW_FREE_NODE_DOWNGRADE_ON_SATURATION` (`true`), `STRIP_THINK_BLOCKS` (`false`), `ROUTER_NEUTRAL_SUCCESS` (`0.9`), `ROUTER_W_SUCCESS` (`0.55`), `ROUTER_W_TPS` (`0.25`), `ROUTER_W_TTFT` (`0.20`), `COOLDOWN_OOM_SECONDS` (`300`), `COOLDOWN_NETWORK_SECONDS` (`20`), `COOLDOWN_NODE_NETWORK_SECONDS` (`10`), `COOLDOWN_ERROR_SECONDS` (`15`), `COOLDOWN_RATE_LIMIT_SECONDS` (`30`), `COOLDOWN_METHOD_NOT_ALLOWED_SECONDS` (`60`) |
 | Smart pull | `SMART_MIN_OLLAMA_VERSION` (`0.40.0`), `SMART_PULL_SMALL_PROFILE_GB` (`8`), `SMART_PULL_LARGE_PARAM_B` (`27`), `SMART_PULL_OOM_PARAM_RATIO` (`0.8`), `SMART_PULL_MODERN_TAGS` (empty) |
 | Response filter | `RESPONSE_FILTER_ENABLED` (`true`), `RESPONSE_FILTER_BLOCK` (`true`), `RESPONSE_FILTER_QUARANTINE_SECONDS` (`21600`), `RESPONSE_FILTER_STREAM_PREFIX_CHARS` (`512`), `RESPONSE_FILTER_TERMS` (empty), `RESPONSE_FILTER_REGEXES` (empty), `RESPONSE_FILTER_MAX_CHARS` (`200000`) |
-| Compose (host) | `OLLABRAIN_BIND` (`127.0.0.1`), `OLLABRAIN_PORT` (`8000`) |
+| Compose (host) | `GUBERLM_BIND` (`127.0.0.1`), `GUBERLM_PORT` (`8000`) |
 
 SQL schema: current version is `database.SCHEMA_VERSION` (5), stored in SQLite `PRAGMA user_version` with history in `schema_migrations` (`version`, `description`, `applied_at`); v3 adds `app_settings` (runtime overrides), v4 `app_settings_history` (audit), v5 `app_settings_defaults` and the initial seed of all defaults (static/custom lists are empty). On startup `init_db()` transactionally applies only migrations newer than the stored version, loads defaults and overrides from the DB and applies PRAGMAs; `GET /healthz` exposes `schema_version`. To change the schema: bump `SCHEMA_VERSION` and add an entry to `MIGRATIONS` (migrations must be idempotent).
+
+</details>
 
 ## Main APIs
 
@@ -97,29 +104,34 @@ SQL schema: current version is `database.SCHEMA_VERSION` (5), stored in SQLite `
 
 The `GET /metrics` endpoint exposes cluster state in text format, designed for Prometheus/Grafana/Alertmanager. It requires no SQLite schema changes or writes: it uses in-memory state (nodes, routing, in-flight, cooldowns, quarantines, per-node/model statistics) and read-only queries from the SQLite read-only pool for sliding-window aggregates and alert counts.
 
+<details>
+<summary><strong>Metrics reference and scrape example</strong></summary>
+
 Format negotiated via the `Accept` header: `text/plain; version=0.0.4` (default) or `application/openmetrics-text; version=1.0.0` (with trailing `# EOF` and counters using the family name without `_total` suffix). Counters expose the `_total` suffix.
 
-Main metrics (all prefixed `ollabrain_`, labels `node_id`/`node_name` and, per model, `model`):
+Main metrics (all prefixed `guberlm_`, labels `node_id`/`node_name` and, per model, `model`):
 
-- Cluster: `ollabrain_up`, `ollabrain_nodes_total|enabled|online|offline|quarantined`, `ollabrain_in_flight`, `ollabrain_loaded_models|instances`, `ollabrain_loaded_vram_bytes`, `ollabrain_catalog_models`
-- Sliding window (`METRICS_WINDOW_SECONDS`, default 300s): `ollabrain_requests_window`, `ollabrain_requests_errors_window`, `ollabrain_requests_success_rate_window`, `ollabrain_requests_failovers_window`, `ollabrain_request_latency_ms_avg`, `ollabrain_request_ttft_ms_avg`, `ollabrain_tokens_per_sec`, and per-node equivalents (`ollabrain_node_*_window`, `ollabrain_node_latency_ms_avg`, `ollabrain_node_ttft_ms_avg`, `ollabrain_node_tokens_per_sec`)
-- Nodes: `ollabrain_node_info`, `ollabrain_node_online`, `ollabrain_node_enabled`, `ollabrain_node_in_flight`, `ollabrain_node_latency_ms`, `ollabrain_node_last_check_timestamp_seconds`, `ollabrain_node_models_total`, `ollabrain_node_models_loaded`, `ollabrain_node_vram_loaded_bytes`, `ollabrain_node_cooldown_seconds`, `ollabrain_node_cooldown_models`
-- Quarantines and alerts: `ollabrain_node_quarantined`, `ollabrain_node_quarantine_remaining_seconds`, `ollabrain_nodes_quarantined`, `ollabrain_alerts_total`, `ollabrain_alerts_window`
-- Per-node/model errors and performance (in-memory EWMA): `ollabrain_node_successes_total`, `ollabrain_node_errors_total`, `ollabrain_node_model_successes_total`, `ollabrain_node_model_errors_total`, `ollabrain_node_model_ttft_ms`, `ollabrain_node_model_tokens_per_sec`, `ollabrain_node_model_cooldown_seconds`
+- Cluster: `guberlm_up`, `guberlm_nodes_total|enabled|online|offline|quarantined`, `guberlm_in_flight`, `guberlm_loaded_models|instances`, `guberlm_loaded_vram_bytes`, `guberlm_catalog_models`
+- Sliding window (`METRICS_WINDOW_SECONDS`, default 300s): `guberlm_requests_window`, `guberlm_requests_errors_window`, `guberlm_requests_success_rate_window`, `guberlm_requests_failovers_window`, `guberlm_request_latency_ms_avg`, `guberlm_request_ttft_ms_avg`, `guberlm_tokens_per_sec`, and per-node equivalents (`guberlm_node_*_window`, `guberlm_node_latency_ms_avg`, `guberlm_node_ttft_ms_avg`, `guberlm_node_tokens_per_sec`)
+- Nodes: `guberlm_node_info`, `guberlm_node_online`, `guberlm_node_enabled`, `guberlm_node_in_flight`, `guberlm_node_latency_ms`, `guberlm_node_last_check_timestamp_seconds`, `guberlm_node_models_total`, `guberlm_node_models_loaded`, `guberlm_node_vram_loaded_bytes`, `guberlm_node_cooldown_seconds`, `guberlm_node_cooldown_models`
+- Quarantines and alerts: `guberlm_node_quarantined`, `guberlm_node_quarantine_remaining_seconds`, `guberlm_nodes_quarantined`, `guberlm_alerts_total`, `guberlm_alerts_window`
+- Per-node/model errors and performance (in-memory EWMA): `guberlm_node_successes_total`, `guberlm_node_errors_total`, `guberlm_node_model_successes_total`, `guberlm_node_model_errors_total`, `guberlm_node_model_ttft_ms`, `guberlm_node_model_tokens_per_sec`, `guberlm_node_model_cooldown_seconds`
 
 Example Prometheus scrape:
 
 ```yaml
 scrape_configs:
-  - job_name: ollabrain
+  - job_name: guberlm
     metrics_path: /metrics
     static_configs:
       - targets: ["127.0.0.1:8000"]
-    # With OLLABRAIN_API_KEY set:
+    # With GUBERLM_API_KEY set:
     # authorization:
     #   type: Bearer
-    #   credentials_file: /etc/prometheus/ollabrain_token
+    #   credentials_file: /etc/prometheus/guberlm_token
 ```
+
+</details>
 
 ## Tests
 

@@ -114,7 +114,7 @@ async def api_export_settings(request: Request, include_secrets: bool = False):
             continue
         exported[key] = value
     return deps.json_response({
-        "app": "ollabrain",
+        "app": "guberlm",
         "kind": "settings",
         "version": settings.version(),
         "exported_at": time.time(),

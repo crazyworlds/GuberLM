@@ -12,9 +12,9 @@ def _verify_mode(client):
 
 def _load_db_defaults():
     async def _go():
-        directory = tempfile.mkdtemp(prefix="ollabrain-test-")
+        directory = tempfile.mkdtemp(prefix="guberlm-test-")
         config.DATA_DIR = directory
-        config.DB_PATH = os.path.join(directory, "ollabrain.db")
+        config.DB_PATH = os.path.join(directory, "guberlm.db")
         db = await database.init_db(config.DB_PATH)
         await db.close()
 

@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>OllamaBrain</title>
+<title>GuberLM</title>
 <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
 <script src="/static/tailwind.min.js"></script>
 <script defer src="/static/alpine.min.js"></script>
@@ -14,11 +14,7 @@
 <header class="topbar">
   <div class="max-w-[1500px] mx-auto px-4 py-3 flex flex-wrap items-center gap-3">
     <div class="flex items-center gap-3">
-      <img src="/static/logo.svg" alt="OllamaBrain logo" class="brand-logo" width="42" height="42"/>
-      <div>
-        <div class="brand-text">Ollama<span>Brain</span></div>
-        <div class="text-[10px] uppercase tracking-[.16em] text-slate-500">Cluster orchestrator</div>
-      </div>
+      <img src="/static/logo.svg" alt="GuberLM - AI Gateway & Router" class="brand-logo" width="198" height="44"/>
     </div>
 
     <div class="tab-wrap ml-1">
@@ -53,6 +49,10 @@
           <span x-text="statusBadge.alerts_last_hour + ' alert 1h'"></span>
         </button>
       </div>
+      <button type="button" class="status-pill status-pill-ok" x-show="!(statusBadge.offline_nodes || statusBadge.quarantined_nodes || statusBadge.alerts_last_hour)" x-cloak :title="'Nessun problema rilevato nel cluster'">
+        <span class="dot dot-on" style="width:6px;height:6px"></span>
+        <span>tutto ok</span>
+      </button>
       <span class="hidden lg:inline-flex items-center gap-2 text-[11px] text-slate-500 mr-1">
         <span class="dot dot-on" style="width:6px;height:6px"></span>
         aggiornato <span class="mono text-slate-400" x-text="lastRefresh">--</span>
@@ -61,7 +61,7 @@
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14l11-7z"></path></svg>
         Test
       </button>
-      <button @click="openClientApiKeyModal()" class="btn btn-sm" title="Imposta la API key di OllamaBrain in questo browser">
+      <button @click="openClientApiKeyModal()" class="btn btn-sm" title="Imposta la API key di GuberLM in questo browser">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg>
         API Key
       </button>
@@ -69,7 +69,7 @@
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><path d="M21 3v6h-6"></path></svg>
         Aggiorna
       </button>
-      <button @click="openImport()" class="btn btn-sm" title="Importa configurazione YAML di Olla o backup OllamaBrain (file o testo)">
+      <button @click="openImport()" class="btn btn-sm" title="Importa configurazione YAML di Olla o backup GuberLM (file o testo)">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="M17 8l-5-5-5 5"></path><path d="M12 3v12"></path></svg>
         Importa YAML/Olla
       </button>
@@ -262,7 +262,7 @@
     </div>
   </div>
 
-  <div class="card" :class="(live.alerts || []).length ? 'border-amber-500/30' : ''">
+  <div class="card" x-show="(live.alerts || []).length" x-cloak :class="(live.alerts || []).length ? 'border-amber-500/30' : ''">
     <div class="flex items-center gap-3" :class="!isCollapsed('live-alerts') ? 'mb-3' : ''">
       <button type="button" class="collapse-chevron" :class="!isCollapsed('live-alerts') ? 'open' : ''" @click="toggleSection('live-alerts')" :aria-expanded="!isCollapsed('live-alerts')" title="Espandi/comprimi">▸</button>
       <div class="icon-chip" style="background:rgba(245,158,11,.14);color:#fbbf24">
@@ -745,7 +745,7 @@
     </div>
   </div>
 
-  <div class="card" :class="(history.alerts || []).length ? 'border-amber-500/30' : ''">
+  <div class="card" x-show="(history.alerts || []).length" x-cloak :class="(history.alerts || []).length ? 'border-amber-500/30' : ''">
     <div class="flex items-center gap-3" :class="!isCollapsed('hist-alerts') ? 'mb-3' : ''">
       <button type="button" class="collapse-chevron" :class="!isCollapsed('hist-alerts') ? 'open' : ''" @click="toggleSection('hist-alerts')" :aria-expanded="!isCollapsed('hist-alerts')" title="Espandi/comprimi">▸</button>
       <div class="icon-chip" style="background:rgba(245,158,11,.14);color:#fbbf24">
@@ -788,6 +788,7 @@
   <div class="card">
     <div class="flex items-center gap-3" :class="!isCollapsed('hist-nodeperf') ? 'mb-3' : ''">
       <button type="button" class="collapse-chevron" :class="!isCollapsed('hist-nodeperf') ? 'open' : ''" @click="toggleSection('hist-nodeperf')" :aria-expanded="!isCollapsed('hist-nodeperf')" title="Espandi/comprimi">▸</button>
+      <span class="text-[10px] text-slate-400" x-text="isCollapsed('hist-nodeperf') ? 'Mostra dettagli prestazioni' : 'Nascondi dettagli prestazioni'"></span>
       <div class="icon-chip icon-violet">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"></path><path d="M12 17v4"></path><path d="M7 4h10v5a5 5 0 0 1-10 0V4z"></path><path d="M17 5h3v2a3 3 0 0 1-3 3"></path><path d="M7 5H4v2a3 3 0 0 0 3 3"></path></svg>
       </div>
@@ -842,6 +843,7 @@
   <div class="card">
     <div class="flex items-center gap-3" :class="!isCollapsed('hist-modelperf') ? 'mb-3' : ''">
       <button type="button" class="collapse-chevron" :class="!isCollapsed('hist-modelperf') ? 'open' : ''" @click="toggleSection('hist-modelperf')" :aria-expanded="!isCollapsed('hist-modelperf')" title="Espandi/comprimi">▸</button>
+      <span class="text-[10px] text-slate-400" x-text="isCollapsed('hist-modelperf') ? 'Mostra dettagli prestazioni' : 'Nascondi dettagli prestazioni'"></span>
       <div class="icon-chip icon-violet">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"></path><path d="M18 20V4"></path><path d="M6 20v-4"></path></svg>
       </div>
@@ -1225,7 +1227,7 @@
       </div>
       <div>
         <h2 class="card-title">Endpoint per i client</h2>
-        <div class="card-sub">Configura Ollama o client OpenAI-compatible puntando a OllamaBrain</div>
+        <div class="card-sub">Configura Ollama o client OpenAI-compatible puntando a GuberLM</div>
       </div>
     </div>
     <div x-show="!isCollapsed('cfg-endpoints')" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-400">
@@ -1462,7 +1464,7 @@
       </div>
       <div>
         <h3 class="card-title">Importa configurazione YAML</h3>
-        <div class="card-sub">Carica un file (anche esportato da OllamaBrain) o incolla il YAML di Olla</div>
+        <div class="card-sub">Carica un file (anche esportato da GuberLM) o incolla il YAML di Olla</div>
       </div>
     </div>
     <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -1473,7 +1475,7 @@
         <input type="file" accept=".yaml,.yml,text/yaml,application/x-yaml" style="display:none" @change="loadImportFile($event)"/>
       </label>
     </div>
-    <textarea x-model="importYaml" rows="10" class="w-full mb-3 mono text-xs" placeholder="incolla qui il contenuto YAML (config.local.yaml o export di OllamaBrain)"></textarea>
+    <textarea x-model="importYaml" rows="10" class="w-full mb-3 mono text-xs" placeholder="incolla qui il contenuto YAML (config.local.yaml o export di GuberLM)"></textarea>
     <div class="flex justify-end gap-2">
       <button @click="showImport=false" class="btn">Chiudi</button>
       <button @click="doImport()" class="btn primary">Importa</button>
@@ -1534,7 +1536,7 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg>
       </div>
       <div>
-        <h3 class="card-title" x-text="apiKeyModalMode === 'client' ? 'API key OllamaBrain' : 'API key nodo'"></h3>
+        <h3 class="card-title" x-text="apiKeyModalMode === 'client' ? 'API key GuberLM' : 'API key nodo'"></h3>
         <div class="card-sub" x-text="apiKeyModalMode === 'client' ? 'Salvata solo in questo browser (localStorage)' : 'Per il nodo ' + ((apiKeyModalNode && apiKeyModalNode.name) || '')"></div>
       </div>
     </div>

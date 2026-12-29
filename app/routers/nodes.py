@@ -572,5 +572,5 @@ async def api_export_yaml(request: Request, include_api_keys: bool = False):
     return Response(
         content=text,
         media_type="application/x-yaml",
-        headers={"Content-Disposition": 'attachment; filename="ollabrain-nodes.yaml"'},
+        headers={"Content-Disposition": 'attachment; filename="guberlm-nodes.yaml"'},
     )

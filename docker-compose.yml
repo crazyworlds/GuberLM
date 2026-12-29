@@ -1,15 +1,15 @@
-name: ollabrain
+name: guberlm
 services:
-  ollabrain:
+  guberlm:
     build: .
     restart: unless-stopped
     ports:
-      - "${OLLABRAIN_BIND:-127.0.0.1}:${OLLABRAIN_PORT:-8000}:8000"
+      - "${GUBERLM_BIND:-127.0.0.1}:${GUBERLM_PORT:-8000}:8000"
     environment:
       - DATA_DIR=/app/data
       - HOST=0.0.0.0
       - PORT=8000
-      - OLLABRAIN_API_KEY=${OLLABRAIN_API_KEY:-}
+      - GUBERLM_API_KEY=${GUBERLM_API_KEY:-}
       - OLLAMA_TLS_VERIFY=${OLLAMA_TLS_VERIFY:-false}
     volumes:
       - data:/app/data

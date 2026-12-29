@@ -245,122 +245,122 @@ async def collect_metrics(app, now=None):
 
     families = []
 
-    _family(families, "ollabrain_up", "gauge",
+    _family(families, "guberlm_up", "gauge",
             "1 if the metrics endpoint is reachable.").add(None, 1)
-    _family(families, "ollabrain_nodes_total", "gauge",
+    _family(families, "guberlm_nodes_total", "gauge",
             "Number of configured Ollama nodes.").add(None, len(nodes))
-    _family(families, "ollabrain_nodes_enabled", "gauge",
+    _family(families, "guberlm_nodes_enabled", "gauge",
             "Number of enabled Ollama nodes.").add(None, enabled)
-    _family(families, "ollabrain_nodes_online", "gauge",
+    _family(families, "guberlm_nodes_online", "gauge",
             "Number of nodes currently online.").add(None, online)
-    _family(families, "ollabrain_nodes_offline", "gauge",
+    _family(families, "guberlm_nodes_offline", "gauge",
             "Number of nodes currently offline.").add(None, len(nodes) - online)
-    _family(families, "ollabrain_nodes_quarantined", "gauge",
+    _family(families, "guberlm_nodes_quarantined", "gauge",
             "Number of nodes currently quarantined by the response filter.").add(
                 None, sum(1 for q in quarantines.values() if q[0]))
-    _family(families, "ollabrain_in_flight", "gauge",
+    _family(families, "guberlm_in_flight", "gauge",
             "Requests currently in flight across the cluster.").add(None, in_flight)
-    _family(families, "ollabrain_requests_window", "gauge",
+    _family(families, "guberlm_requests_window", "gauge",
             f"Requests completed in the last {window_s} seconds.").add(
                 None, usage["requests"])
-    _family(families, "ollabrain_requests_errors_window", "gauge",
+    _family(families, "guberlm_requests_errors_window", "gauge",
             f"Failed requests in the last {window_s} seconds.").add(
                 None, usage["errors"])
-    _family(families, "ollabrain_requests_success_rate_window", "gauge",
+    _family(families, "guberlm_requests_success_rate_window", "gauge",
             f"Successful request ratio in the last {window_s} seconds.").add(
                 None, _round_or_none(usage["success_rate"], 4))
-    _family(families, "ollabrain_requests_failovers_window", "gauge",
+    _family(families, "guberlm_requests_failovers_window", "gauge",
             f"Requests requiring failover in the last {window_s} seconds.").add(
                 None, usage["failovers"])
-    _family(families, "ollabrain_request_latency_ms_avg", "gauge",
+    _family(families, "guberlm_request_latency_ms_avg", "gauge",
             f"Average request latency in milliseconds over the last {window_s} seconds.").add(
                 None, _round_or_none(usage["latency_ms_avg"], 1))
-    _family(families, "ollabrain_request_ttft_ms_avg", "gauge",
+    _family(families, "guberlm_request_ttft_ms_avg", "gauge",
             f"Average time to first token in milliseconds over the last {window_s} seconds.").add(
                 None, _round_or_none(usage["ttft_ms_avg"], 1))
-    _family(families, "ollabrain_tokens_per_sec", "gauge",
+    _family(families, "guberlm_tokens_per_sec", "gauge",
             f"Average generated tokens per second over the last {window_s} seconds.").add(
                 None, _round_or_none(usage["tokens_per_sec"], 2))
-    _family(families, "ollabrain_alerts_total", "gauge",
+    _family(families, "guberlm_alerts_total", "gauge",
             "Response-filter alerts persisted in the database (subject to retention).").add(
                 None, int(alerts_total))
-    _family(families, "ollabrain_alerts_window", "gauge",
+    _family(families, "guberlm_alerts_window", "gauge",
             f"Response-filter alerts recorded in the last {window_s} seconds.").add(
                 None, int(alerts_window))
-    _family(families, "ollabrain_catalog_models", "gauge",
+    _family(families, "guberlm_catalog_models", "gauge",
             "Total model entries across node catalogs.").add(None, catalog_count)
-    _family(families, "ollabrain_loaded_models", "gauge",
+    _family(families, "guberlm_loaded_models", "gauge",
             "Unique models loaded in VRAM across nodes.").add(None, len(unique_loaded))
-    _family(families, "ollabrain_loaded_instances", "gauge",
+    _family(families, "guberlm_loaded_instances", "gauge",
             "Total loaded model instances across nodes.").add(None, total_loaded)
-    _family(families, "ollabrain_loaded_vram_bytes", "gauge",
+    _family(families, "guberlm_loaded_vram_bytes", "gauge",
             "Total VRAM bytes of loaded models across nodes.").add(None, total_vram)
 
-    node_info = _family(families, "ollabrain_node_info", "gauge",
+    node_info = _family(families, "guberlm_node_info", "gauge",
                         "Node metadata; value is always 1.")
-    node_online = _family(families, "ollabrain_node_online", "gauge",
+    node_online = _family(families, "guberlm_node_online", "gauge",
                           "1 if the node is online, 0 otherwise.")
-    node_enabled = _family(families, "ollabrain_node_enabled", "gauge",
+    node_enabled = _family(families, "guberlm_node_enabled", "gauge",
                            "1 if the node is enabled, 0 otherwise.")
-    node_in_flight = _family(families, "ollabrain_node_in_flight", "gauge",
+    node_in_flight = _family(families, "guberlm_node_in_flight", "gauge",
                              "In-flight upstream requests on the node.")
-    node_latency = _family(families, "ollabrain_node_latency_ms", "gauge",
+    node_latency = _family(families, "guberlm_node_latency_ms", "gauge",
                            "Last node health-check latency in milliseconds.")
-    node_last_check = _family(families, "ollabrain_node_last_check_timestamp_seconds",
+    node_last_check = _family(families, "guberlm_node_last_check_timestamp_seconds",
                               "gauge", "Unix timestamp of the last node health check.")
-    node_quarantined = _family(families, "ollabrain_node_quarantined", "gauge",
+    node_quarantined = _family(families, "guberlm_node_quarantined", "gauge",
                                "1 if the node is quarantined, 0 otherwise.")
     node_q_remaining = _family(
-        families, "ollabrain_node_quarantine_remaining_seconds", "gauge",
+        families, "guberlm_node_quarantine_remaining_seconds", "gauge",
         "Seconds remaining in the node quarantine (0 if not quarantined).")
     node_cd_remaining = _family(
-        families, "ollabrain_node_cooldown_seconds", "gauge",
+        families, "guberlm_node_cooldown_seconds", "gauge",
         "Seconds remaining in the node-level network cooldown (0 if none).")
     node_cd_models = _family(
-        families, "ollabrain_node_cooldown_models", "gauge",
+        families, "guberlm_node_cooldown_models", "gauge",
         "Active per-model cooldowns on the node.")
-    node_models_total = _family(families, "ollabrain_node_models_total", "gauge",
+    node_models_total = _family(families, "guberlm_node_models_total", "gauge",
                                 "Models known in the node catalog.")
-    node_models_loaded = _family(families, "ollabrain_node_models_loaded", "gauge",
+    node_models_loaded = _family(families, "guberlm_node_models_loaded", "gauge",
                                  "Models currently loaded in VRAM on the node.")
-    node_vram = _family(families, "ollabrain_node_vram_loaded_bytes", "gauge",
+    node_vram = _family(families, "guberlm_node_vram_loaded_bytes", "gauge",
                         "VRAM bytes of loaded models on the node.")
-    node_requests = _family(families, "ollabrain_node_requests_window", "gauge",
+    node_requests = _family(families, "guberlm_node_requests_window", "gauge",
                             f"Requests handled by the node in the last {window_s} seconds.")
-    node_errors = _family(families, "ollabrain_node_errors_window", "gauge",
+    node_errors = _family(families, "guberlm_node_errors_window", "gauge",
                           f"Failed requests on the node in the last {window_s} seconds.")
-    node_failovers = _family(families, "ollabrain_node_failovers_window", "gauge",
+    node_failovers = _family(families, "guberlm_node_failovers_window", "gauge",
                              f"Failovers on the node in the last {window_s} seconds.")
     node_latency_avg = _family(
-        families, "ollabrain_node_latency_ms_avg", "gauge",
+        families, "guberlm_node_latency_ms_avg", "gauge",
         f"Average request latency in milliseconds on the node over the last {window_s} seconds.")
     node_ttft_avg = _family(
-        families, "ollabrain_node_ttft_ms_avg", "gauge",
+        families, "guberlm_node_ttft_ms_avg", "gauge",
         f"Average time to first token in milliseconds on the node over the last {window_s} seconds.")
     node_tps = _family(
-        families, "ollabrain_node_tokens_per_sec", "gauge",
+        families, "guberlm_node_tokens_per_sec", "gauge",
         f"Average generated tokens per second on the node over the last {window_s} seconds.")
     node_successes_total = _family(
-        families, "ollabrain_node_successes_total", "counter",
+        families, "guberlm_node_successes_total", "counter",
         "Total successful upstream attempts for the node.")
     node_errors_total_fam = _family(
-        families, "ollabrain_node_errors_total", "counter",
+        families, "guberlm_node_errors_total", "counter",
         "Total failed upstream attempts for the node.")
 
     model_successes = _family(
-        families, "ollabrain_node_model_successes_total", "counter",
+        families, "guberlm_node_model_successes_total", "counter",
         "Total successful upstream attempts for the node and model.")
     model_errors = _family(
-        families, "ollabrain_node_model_errors_total", "counter",
+        families, "guberlm_node_model_errors_total", "counter",
         "Total failed upstream attempts for the node and model.")
     model_ttft = _family(
-        families, "ollabrain_node_model_ttft_ms", "gauge",
+        families, "guberlm_node_model_ttft_ms", "gauge",
         "EWMA time to first token in milliseconds for the node and model.")
     model_tps = _family(
-        families, "ollabrain_node_model_tokens_per_sec", "gauge",
+        families, "guberlm_node_model_tokens_per_sec", "gauge",
         "EWMA generation speed in tokens per second for the node and model.")
     model_cooldown = _family(
-        families, "ollabrain_node_model_cooldown_seconds", "gauge",
+        families, "guberlm_node_model_cooldown_seconds", "gauge",
         "Seconds remaining in the node/model cooldown (0 if none).")
 
     cd_model_counts = {}
@@ -440,7 +440,7 @@ async def metrics(request: Request):
         families = await collect_metrics(request.app)
     except Exception:
         families = []
-        _family(families, "ollabrain_up", "gauge",
+        _family(families, "guberlm_up", "gauge",
                 "1 if the metrics endpoint is reachable.").add(None, 0)
     payload = _render(families, openmetrics=openmetrics)
     content_type = (OPENMETRICS_CONTENT_TYPE if openmetrics

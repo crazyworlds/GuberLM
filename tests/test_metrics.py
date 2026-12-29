@@ -40,9 +40,9 @@ def _mk(models=None):
 
 def run_test(body):
     async def _go():
-        directory = tempfile.mkdtemp(prefix="ollabrain-test-")
+        directory = tempfile.mkdtemp(prefix="guberlm-test-")
         config.DATA_DIR = directory
-        config.DB_PATH = os.path.join(directory, "ollabrain.db")
+        config.DB_PATH = os.path.join(directory, "guberlm.db")
         async with app.main.lifespan(app.main.app):
             transport = ASGITransport(app=app.main.app)
             async with AsyncClient(transport=transport, base_url="http://test") as client:
@@ -100,33 +100,33 @@ def test_metrics_prometheus_text_and_values():
             assert res.status_code == 200
             assert res.headers["content-type"].startswith("text/plain")
             text = res.text
-            assert "# HELP ollabrain_up" in text
-            assert "# TYPE ollabrain_up gauge" in text
-            assert "# TYPE ollabrain_node_model_successes_total counter" in text
+            assert "# HELP guberlm_up" in text
+            assert "# TYPE guberlm_up gauge" in text
+            assert "# TYPE guberlm_node_model_successes_total counter" in text
             assert "# EOF" not in text
 
             samples = parse_samples(text)
-            assert metric_value(samples, "ollabrain_up") == 1
-            assert metric_value(samples, "ollabrain_nodes_total") == 1
-            assert metric_value(samples, "ollabrain_nodes_online") == 1
-            assert metric_value(samples, "ollabrain_nodes_offline") == 0
-            assert metric_value(samples, "ollabrain_in_flight") == 1
-            assert metric_value(samples, "ollabrain_node_in_flight",
+            assert metric_value(samples, "guberlm_up") == 1
+            assert metric_value(samples, "guberlm_nodes_total") == 1
+            assert metric_value(samples, "guberlm_nodes_online") == 1
+            assert metric_value(samples, "guberlm_nodes_offline") == 0
+            assert metric_value(samples, "guberlm_in_flight") == 1
+            assert metric_value(samples, "guberlm_node_in_flight",
                                 node_id=nid, node_name="metrics-node") == 1
-            assert metric_value(samples, "ollabrain_node_online", node_id=nid) == 1
-            assert metric_value(samples, "ollabrain_node_latency_ms", node_id=nid) >= 0
-            assert metric_value(samples, "ollabrain_node_models_loaded", node_id=nid) >= 0
-            assert metric_value(samples, "ollabrain_node_requests_window", node_id=nid) >= 1
-            assert metric_value(samples, "ollabrain_requests_window") >= 1
-            assert metric_value(samples, "ollabrain_requests_errors_window") == 0
-            assert metric_value(samples, "ollabrain_node_model_ttft_ms",
+            assert metric_value(samples, "guberlm_node_online", node_id=nid) == 1
+            assert metric_value(samples, "guberlm_node_latency_ms", node_id=nid) >= 0
+            assert metric_value(samples, "guberlm_node_models_loaded", node_id=nid) >= 0
+            assert metric_value(samples, "guberlm_node_requests_window", node_id=nid) >= 1
+            assert metric_value(samples, "guberlm_requests_window") >= 1
+            assert metric_value(samples, "guberlm_requests_errors_window") == 0
+            assert metric_value(samples, "guberlm_node_model_ttft_ms",
                                 node_id=nid, model=PROBE_MODEL) == 12.5
-            assert metric_value(samples, "ollabrain_node_model_tokens_per_sec",
+            assert metric_value(samples, "guberlm_node_model_tokens_per_sec",
                                 node_id=nid, model=PROBE_MODEL) == 44.5
-            assert metric_value(samples, "ollabrain_node_model_successes_total",
+            assert metric_value(samples, "guberlm_node_model_successes_total",
                                 node_id=nid, model=PROBE_MODEL) >= 1
-            assert metric_value(samples, "ollabrain_alerts_total") == 0
-            assert metric_value(samples, "ollabrain_nodes_quarantined") == 0
+            assert metric_value(samples, "guberlm_alerts_total") == 0
+            assert metric_value(samples, "guberlm_nodes_quarantined") == 0
         finally:
             state.router.end_request("metrics-active")
             state.router.dec(nid)
@@ -145,9 +145,9 @@ def test_metrics_openmetrics_negotiation():
         assert text.rstrip().endswith("# EOF")
         # OpenMetrics counter families use the base name in TYPE/HELP while
         # samples keep the _total suffix.
-        assert "# TYPE ollabrain_node_successes counter" in text
-        assert "# TYPE ollabrain_node_successes_total counter" not in text
-        assert "# TYPE ollabrain_up gauge" in text
+        assert "# TYPE guberlm_node_successes counter" in text
+        assert "# TYPE guberlm_node_successes_total counter" not in text
+        assert "# TYPE guberlm_up gauge" in text
 
     run_test(_go)
 
@@ -170,22 +170,22 @@ def test_metrics_quarantine_alerts_and_errors():
             "messages": [{"role": "user", "content": "hi"}],
         })
         assert r.status_code == 200, r.text
-        assert r.headers.get("X-OllamaBrain-Node") == "benign-node"
+        assert r.headers.get("X-GuberLM-Node") == "benign-node"
 
         res = await c.get("/metrics")
         assert res.status_code == 200
         samples = parse_samples(res.text)
-        assert metric_value(samples, "ollabrain_alerts_total") >= 1
-        assert metric_value(samples, "ollabrain_alerts_window") >= 1
-        assert metric_value(samples, "ollabrain_nodes_quarantined") == 1
-        assert metric_value(samples, "ollabrain_node_quarantined",
+        assert metric_value(samples, "guberlm_alerts_total") >= 1
+        assert metric_value(samples, "guberlm_alerts_window") >= 1
+        assert metric_value(samples, "guberlm_nodes_quarantined") == 1
+        assert metric_value(samples, "guberlm_node_quarantined",
                             node_id=poison_id, node_name="poison-node") == 1
-        assert metric_value(samples, "ollabrain_node_quarantine_remaining_seconds",
+        assert metric_value(samples, "guberlm_node_quarantine_remaining_seconds",
                             node_id=poison_id) > 0
-        assert metric_value(samples, "ollabrain_node_quarantined",
+        assert metric_value(samples, "guberlm_node_quarantined",
                             node_id=benign_id, node_name="benign-node") == 0
-        assert metric_value(samples, "ollabrain_node_errors_total", node_id=poison_id) >= 1
-        assert metric_value(samples, "ollabrain_node_model_errors_total",
+        assert metric_value(samples, "guberlm_node_errors_total", node_id=poison_id) >= 1
+        assert metric_value(samples, "guberlm_node_model_errors_total",
                             node_id=poison_id, model=PROBE_MODEL) >= 1
 
     run_test(_go)
@@ -193,8 +193,8 @@ def test_metrics_quarantine_alerts_and_errors():
 
 def test_metrics_respects_inbound_api_key():
     async def _go(c):
-        old = config.OLLABRAIN_API_KEY
-        config.OLLABRAIN_API_KEY = "metrics-secret"
+        old = config.GUBERLM_API_KEY
+        config.GUBERLM_API_KEY = "metrics-secret"
         try:
             denied = await c.get("/metrics")
             assert denied.status_code == 401
@@ -203,6 +203,6 @@ def test_metrics_respects_inbound_api_key():
             })
             assert allowed.status_code == 200
         finally:
-            config.OLLABRAIN_API_KEY = old
+            config.GUBERLM_API_KEY = old
 
     run_test(_go)

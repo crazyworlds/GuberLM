@@ -67,7 +67,7 @@ async def openai_models(request: Request):
             name = m["name"]
             data.append({
                 "id": name, "object": "model", "created": int(time.time()),
-                "owned_by": "ollabrain", "kind": overrides.get(name, m.get("kind", "chat")),
+                "owned_by": "guberlm", "kind": overrides.get(name, m.get("kind", "chat")),
             })
     # dedupe by id
     seen = {}
