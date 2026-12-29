@@ -5,6 +5,7 @@
 <title>GuberLM</title>
 <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
 <script src="/static/tailwind.min.js"></script>
+<script src="/static/i18n.js"></script>
 <script defer src="/static/alpine.min.js"></script>
 <link rel="stylesheet" href="/static/app.css">
 </head>
@@ -24,7 +25,7 @@
       </button>
       <button class="tab-btn" :class="tab==='storico' ? 'active' : ''" @click="switchTab('storico')">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
-        Storico
+        <span x-text="t('storico')">Storico</span>
       </button>
       <button class="tab-btn" :class="tab==='config' ? 'active' : ''" @click="switchTab('config')">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
@@ -57,6 +58,10 @@
         <span class="dot dot-on" style="width:6px;height:6px"></span>
         aggiornato <span class="mono text-slate-400" x-text="lastRefresh">--</span>
       </span>
+      <select x-model="lang" @change="setLang(lang)" class="btn btn-sm" style="padding:2px 6px">
+        <option value="it">IT</option>
+        <option value="en">EN</option>
+      </select>
       <button @click="openPlayground()" class="btn btn-sm" title="Invia un prompt di test al cluster e verifica il routing">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14l11-7z"></path></svg>
         Test

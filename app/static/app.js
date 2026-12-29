@@ -21,6 +21,9 @@
 })();
 function app(){
   return {
+    lang: (localStorage.getItem('guberlm_lang') || 'it'),
+    t(key){ const d = (window.I18N && window.I18N[this.lang]) || {}; return (d[key] !== undefined) ? d[key] : key; },
+    setLang(l){ this.lang = l; try { localStorage.setItem('guberlm_lang', l); } catch(e){} document.documentElement.lang = l; },
     tab: "live",
     nodes: [], models: [], recentRequests: [], summary: {}, performance: [],
     nodePerformance: [],
