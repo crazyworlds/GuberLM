@@ -21,7 +21,7 @@
 })();
 function app(){
   return {
-    lang: (localStorage.getItem('guberlm_lang') || 'it'),
+    lang: (typeof localStorage !== 'undefined' && localStorage.getItem('guberlm_lang')) || 'it',
     t(key){ const d = (window.I18N && window.I18N[this.lang]) || {}; return (d[key] !== undefined) ? d[key] : key; },
     setLang(l){ this.lang = l; try { localStorage.setItem('guberlm_lang', l); } catch(e){} document.documentElement.lang = l; },
     tab: "live",
@@ -31,7 +31,7 @@ function app(){
     liveWindowOptions: [
       {seconds: 30, label: '30s'}, {seconds: 60, label: '60s'},
       {seconds: 300, label: '5 min'}, {seconds: 900, label: '15 min'},
-      {seconds: 1800, label: '30 min'}, {seconds: 3600, label: '1 ora'},
+      {seconds: 1800, label: '30 min'}, {seconds: 3600, labelKey: 'range_1h'},
     ],
     liveRefreshOptions: [{seconds: 3, label: '3s'}, {seconds: 5, label: '5s'}, {seconds: 60, label: '1 min'}],
     liveWindowSeconds: 30, liveRefreshSeconds: 3, timerId: null, statusTimerId: null,
@@ -39,9 +39,9 @@ function app(){
     historyHours: 24,
     liveChartMetric: "requests", historyChartMetric: "requests", chartTip: null,
     chartMetricOptions: [
-      {key: 'requests', label: 'Richieste'},
-      {key: 'tps', label: 'Token/s'},
-      {key: 'latency', label: 'Latenza'},
+      {key: 'requests', labelKey: 'metric_requests'},
+      {key: 'tps', labelKey: 'metric_tps'},
+      {key: 'latency', labelKey: 'metric_latency'},
     ],
     collapsed: {'hist-nodeperf': true, 'hist-modelperf': true},
     statusBadge: {offline_nodes: 0, quarantined_nodes: 0, alerts_last_hour: 0, total_nodes: 0, online_nodes: 0},
@@ -282,7 +282,8 @@ function app(){
     },
     notify(message, type = 'info', timeout = 4500){
       const id = ++this.toastSeq;
-      this.toasts.push({id, message: String(message), type});
+      const msg = (window.trText ? window.trText(String(message)) : String(message));
+      this.toasts.push({id, message: msg, type});
       if(timeout > 0) setTimeout(() => this.dismissToast(id), timeout);
     },
     dismissToast(id){ this.toasts = this.toasts.filter(t => t.id !== id); },
@@ -294,9 +295,9 @@ function app(){
     askConfirm(opts){
       this.confirmState = {
         open: true,
-        title: opts.title || 'Conferma',
-        message: opts.message || '',
-        label: opts.label || 'Conferma',
+        title: window.trText ? window.trText(opts.title || 'Conferma') : (opts.title || 'Conferma'),
+        message: window.trText ? window.trText(opts.message || '') : (opts.message || ''),
+        label: window.trText ? window.trText(opts.label || 'Conferma') : (opts.label || 'Conferma'),
         danger: !!opts.danger,
         action: opts.action || null,
       };
@@ -605,14 +606,18 @@ function app(){
       this.hideChartTip();
     },
     liveChartDesc(){
-      if(this.liveChartMetric === 'tps') return 'Token generati al secondo per bucket · bucket ' + this.formatBucket(this.live.bucket_seconds || 1);
-      if(this.liveChartMetric === 'latency') return 'Latenza media per bucket in ms · bucket ' + this.formatBucket(this.live.bucket_seconds || 1);
-      return 'Verde = completate OK, rosso = fallite · bucket ' + this.formatBucket(this.live.bucket_seconds || 1);
+      var _d;
+      if(this.liveChartMetric === 'tps') _d = 'Token generati al secondo per bucket · bucket ' + this.formatBucket(this.live.bucket_seconds || 1);
+      else if(this.liveChartMetric === 'latency') _d = 'Latenza media per bucket in ms · bucket ' + this.formatBucket(this.live.bucket_seconds || 1);
+      else _d = 'Verde = completate OK, rosso = fallite · bucket ' + this.formatBucket(this.live.bucket_seconds || 1);
+      return window.trText ? window.trText(_d) : _d;
     },
     historyChartDesc(){
-      if(this.historyChartMetric === 'tps') return 'Token generati al secondo per bucket';
-      if(this.historyChartMetric === 'latency') return 'Latenza media per bucket in ms';
-      return 'Richieste per bucket: verde = OK, rosso = fallite';
+      var _d;
+      if(this.historyChartMetric === 'tps') _d = 'Token generati al secondo per bucket';
+      else if(this.historyChartMetric === 'latency') _d = 'Latenza media per bucket in ms';
+      else _d = 'Richieste per bucket: verde = OK, rosso = fallite';
+      return window.trText ? window.trText(_d) : _d;
     },
     chartHeight(b, metric, max){
       let v = 0;
@@ -824,18 +829,20 @@ function app(){
       return 'missing';
     },
     modelOnNodeLabel(state){
-      if(state === 'loaded') return 'caricato';
-      if(state === 'present') return 'presente';
-      if(state === 'missing') return 'mancante';
-      if(state === 'disabled') return 'disabilitato';
-      return 'offline';
+      var _d;
+      if(state === 'loaded') _d = 'caricato';
+      else if(state === 'present') _d = 'presente';
+      else if(state === 'missing') _d = 'mancante';
+      else if(state === 'disabled') _d = 'disabilitato';
+      else _d = 'offline';
+      return window.trText ? window.trText(_d) : _d;
     },
     missingNodesForModel(m){
       return (this.nodes || []).filter(n => n.enabled && n.online && this.modelOnNode(m, n) === 'missing');
     },
     coverageLabel(m){
       const online = this.onlineEnabledNodes;
-      if(!online.length) return 'nessun nodo online';
+      if(!online.length) return (window.trText ? window.trText('nessun nodo online') : 'nessun nodo online');
       const present = online.filter(n => {
         const st = this.modelOnNode(m, n);
         return st === 'present' || st === 'loaded';
