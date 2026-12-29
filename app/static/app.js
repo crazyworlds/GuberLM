@@ -21,9 +21,12 @@
 })();
 function app(){
   return {
-    lang: (typeof localStorage !== 'undefined' && localStorage.getItem('guberlm_lang')) || 'it',
+    lang: (typeof localStorage !== 'undefined' && localStorage.getItem('guberlm_lang')) || 'en',
     t(key){ const d = (window.I18N && window.I18N[this.lang]) || {}; return (d[key] !== undefined) ? d[key] : key; },
+    mlabel(o){ if(!o) return ''; if(this.lang === 'en') return (o.label_en || o.label || ''); return (o.label || o.label_en || ''); },
+    mdesc(o){ if(!o) return ''; if(this.lang === 'en') return (o.description_en || o.description || ''); return (o.description || o.description_en || ''); },
     setLang(l){ this.lang = l; try { localStorage.setItem('guberlm_lang', l); } catch(e){} document.documentElement.lang = l; },
+    tr(s){ return (window.trText ? window.trText(s) : s); },
     tab: "live",
     nodes: [], models: [], recentRequests: [], summary: {}, performance: [],
     nodePerformance: [],

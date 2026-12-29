@@ -1,5 +1,7 @@
 window.I18N = {
   it: {
+    params_word: "parametri",
+
     import_yaml_olla: "Importa YAML Olla",
     last_word: "ultime",
     hours_word: "ore",
@@ -335,6 +337,8 @@ window.I18N = {
     no_attempt_details: "Nessun dettaglio tentativo."
   },
   en: {
+    params_word: "parameters",
+
     import_yaml_olla: "Import Olla YAML",
     last_word: "last",
     hours_word: "hours",
@@ -711,6 +715,14 @@ window.I18N = {
     "disabilitato": "disabled",
     "completato": "completed",
     "fallito": "failed",
+
+    "Errore di rete": "Network error",
+    "File JSON non valido": "Invalid JSON file",
+    "Contenuto impostazioni non valido": "Invalid settings content",
+    "Seleziona un modello": "Select a model",
+    "Inserisci un prompt di test": "Enter a test prompt",
+    "Errore lettura file": "File read error",
+    "API key aggiornata: imposta la nuova API Key anche nel browser per continuare": "API key updated: also set the new API Key in the browser to continue",
     "Nodo ": "Node "
   };
   for (var k2 in extra) it2en[k2] = extra[k2];
@@ -727,6 +739,7 @@ window.I18N = {
       [/^Riavvio necessario per: /, "Restart required for: "],
       [/^Errore: /, "Error: "],
       [/^Errore export impostazioni: /, "Settings export error: "],
+      [/^Errore import: /, "Import error: "],
       [/^Errore salvataggio priorità: /, "Priority save error: "],
       [/^Errore aggiornamento stato nodo: /, "Node state update error: "],
       [/^Errore rimozione: /, "Removal error: "],

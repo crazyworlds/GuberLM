@@ -23,27 +23,38 @@ class SettingError(ValueError):
 
 GROUPS = (
     {"id": "node", "label": "Nodi e health check",
-     "description": "Valori di default per nuovi nodi, probing e import YAML."},
+     "description": "Valori di default per nuovi nodi, probing e import YAML.",
+     "label_en": 'Nodes and health check', "description_en": 'Default values for new nodes, probing and YAML import.'},
     {"id": "upstream", "label": "Upstream HTTP",
-     "description": "Timeout, TLS e User-Agent dei client verso i nodi Ollama."},
+     "description": "Timeout, TLS e User-Agent dei client verso i nodi Ollama.",
+     "label_en": 'Upstream HTTP', "description_en": 'Timeouts, TLS and User-Agent of clients to Ollama nodes.'},
     {"id": "routing", "label": "Routing e cooldown",
-     "description": "Pesi di ranking, tentativi, cooldown e filtro think."},
+     "description": "Pesi di ranking, tentativi, cooldown e filtro think.",
+     "label_en": 'Routing and cooldown', "description_en": 'Ranking weights, attempts, cooldown and think filter.'},
     {"id": "tokens", "label": "Token e contesto",
-     "description": "Default num_predict/num_ctx e scalatura automatica del contesto."},
+     "description": "Default num_predict/num_ctx e scalatura automatica del contesto.",
+     "label_en": 'Tokens and context', "description_en": 'num_predict/num_ctx defaults and automatic context scaling.'},
     {"id": "filter", "label": "Filtro risposte",
-     "description": "Rilevamento contenuti sospetti, blocco, quarantena e termini."},
+     "description": "Rilevamento contenuti sospetti, blocco, quarantena e termini.",
+     "label_en": 'Response filter', "description_en": 'Suspicious content detection, blocking, quarantine and terms.'},
     {"id": "smart_pull", "label": "Smart pull",
-     "description": "Filtri di compatibilita' per il pull multi-nodo."},
+     "description": "Filtri di compatibilita' per il pull multi-nodo.",
+     "label_en": 'Smart pull', "description_en": 'Compatibility filters for multi-node pull.'},
     {"id": "persistence", "label": "Retention e storico",
-     "description": "Retention, cap delle tabelle e finestre della dashboard."},
+     "description": "Retention, cap delle tabelle e finestre della dashboard.",
+     "label_en": 'Retention and history', "description_en": 'Retention, table caps and dashboard windows.'},
     {"id": "worker", "label": "Worker",
-     "description": "Concorrenza e intervalli dei loop in background."},
+     "description": "Concorrenza e intervalli dei loop in background.",
+     "label_en": 'Worker', "description_en": 'Concurrency and intervals of background loops.'},
     {"id": "database", "label": "Database SQLite",
-     "description": "PRAGMA della connessione e pool di lettura. Pool/dimensione cache read richiedono riavvio."},
+     "description": "PRAGMA della connessione e pool di lettura. Pool/dimensione cache read richiedono riavvio.",
+     "label_en": 'SQLite database', "description_en": 'Connection PRAGMAs and read pool. Read pool/cache size require restart.'},
     {"id": "security", "label": "Sicurezza",
-     "description": "Autenticazione in ingresso (la chiave env resta sempre accettata come bootstrap)."},
+     "description": "Autenticazione in ingresso (la chiave env resta sempre accettata come bootstrap).",
+     "label_en": 'Security', "description_en": 'Inbound authentication (the env key remains always accepted as bootstrap).'},
     {"id": "logging", "label": "Logging",
-     "description": "Livello dei log applicativi."},
+     "description": "Livello dei log applicativi.",
+     "label_en": 'Logging', "description_en": 'Application log level.'},
 )
 
 
@@ -342,6 +353,100 @@ SETTINGS = (
           "API_ALERTS_MAX_LIMIT", min=1, max=10000),
 )
 
+
+# English label/description metadata for settings (bilingual UI).
+_SETTINGS_EN = {
+    'USER_AGENT': ('Upstream User-Agent', 'User-Agent header sent to Ollama nodes.'),
+    'DEFAULT_PRIORITY': ('Default priority', 'Priority assigned to new nodes if not specified.'),
+    'CHECK_INTERVAL_DEFAULT': ('Default check interval (s)', 'Health check interval for new nodes.'),
+    'CHECK_TIMEOUT_DEFAULT': ('Default check timeout (s)', 'Timeout for /api/version and /api/tags probes.'),
+    'CHECK_INTERVAL_MIN': ('Minimum check interval (s)', 'Lower limit applied to the per-node interval.'),
+    'CHECK_INTERVAL_MAX': ('Maximum check interval (s)', 'Upper limit applied to the per-node interval.'),
+    'NODE_VALIDATE_TIMEOUT': ('Node validation timeout (s)', 'Timeout used when adding or editing a node.'),
+    'IMPORT_VALIDATE_TIMEOUT': ('Import validation timeout (s)', 'Timeout used during YAML node import.'),
+    'MODEL_CLASSIFY_CACHE_TTL': ('Classification cache TTL (s)', 'Duration in seconds of the /api/show results cache.'),
+    'MAX_YAML_IMPORT_BYTES': ('Max YAML import size (bytes)', 'Limit on the YAML import body.'),
+    'UPSTREAM_CONNECT_TIMEOUT': ('Connect timeout (s)', 'Connection timeout to upstream nodes.'),
+    'UPSTREAM_READ_TIMEOUT': ('Read timeout (s)', 'Read timeout for inference calls.'),
+    'UPSTREAM_WRITE_TIMEOUT': ('Write timeout (s)', 'Write timeout for upstream calls.'),
+    'UPSTREAM_POOL_TIMEOUT': ('Pool timeout (s)', 'Wait time for a connection from the HTTP pool.'),
+    'OLLAMA_TLS_VERIFY': ('Upstream TLS verification', 'When enabled verifies HTTPS certificates and honors per-node insecure_skip_verify.'),
+    'HTTPX_MAX_CONNECTIONS': ('Max connections per node', 'Maximum simultaneous connections per httpx client per node.'),
+    'HTTPX_MAX_KEEPALIVE_CONNECTIONS': ('Max keep-alive per node', 'Maximum keep-alive connections kept per node.'),
+    'HTTPX_KEEPALIVE_EXPIRY': ('Keep-alive expiry (s)', 'Seconds of inactivity before closing a keep-alive connection.'),
+    'MAX_ATTEMPTS': ('Max attempts', 'Maximum attempts per request during failover.'),
+    'PREFER_LOADED_ACROSS_PRIORITIES': ('Prefer loaded models', 'Prefers a node with the model already loaded even at lower priority.'),
+    'ALLOW_FREE_NODE_DOWNGRADE_ON_SATURATION': ('Downgrade to free node', 'Uses a free lower-priority node when higher ones are saturated.'),
+    'STRIP_THINK_BLOCKS': ('Strip think blocks', 'Removes think blocks from responses (streaming and non-streaming).'),
+    'STICKY_SESSIONS_ENABLED': ('Sticky sessions (KV-cache affinity)', 'Pins multi-turn conversations to the same node for KV-cache reuse. Opt-in.'),
+    'STICKY_SESSION_TTL_SECONDS': ('Sticky session TTL (s)', 'Seconds of inactivity before a sticky session expires.'),
+    'ROUTER_NEUTRAL_SUCCESS': ('Neutral success', 'Success value used when there are no samples.'),
+    'ROUTER_W_SUCCESS': ('Success weight', 'Weight of the success rate in the ranking score.'),
+    'ROUTER_W_TPS': ('Tokens/s weight', 'Weight of tokens/sec in the ranking score.'),
+    'ROUTER_W_TTFT': ('TTFT weight', 'Weight of time to first token in the ranking score.'),
+    'COOLDOWN_OOM_SECONDS': ('OOM cooldown (s)', 'Cooldown after an out-of-memory error.'),
+    'COOLDOWN_NETWORK_SECONDS': ('Network cooldown (s)', 'Cooldown of the node/model pair after a network error.'),
+    'COOLDOWN_NODE_NETWORK_SECONDS': ('Unreachable node cooldown (s)', 'Short cooldown of the whole node on ConnectError/ConnectTimeout.'),
+    'COOLDOWN_ERROR_SECONDS': ('Generic error cooldown (s)', 'Cooldown after a generic upstream error.'),
+    'COOLDOWN_RATE_LIMIT_SECONDS': ('Rate limit cooldown (s)', 'Cooldown after HTTP 429.'),
+    'COOLDOWN_METHOD_NOT_ALLOWED_SECONDS': ('Method not allowed cooldown (s)', 'Cooldown after HTTP 405.'),
+    'DEFAULT_NUM_PREDICT': ('Default num_predict', 'Token generation limit if the client does not specify it.'),
+    'DEFAULT_NUM_CTX': ('Default num_ctx', 'Default context size.'),
+    'NUM_CTX_SCALE_THRESHOLD_1': ('Scale threshold 1 (tokens)', 'First prompt estimate threshold above which NUM_CTX_SCALE_VALUE_1 applies.'),
+    'NUM_CTX_SCALE_VALUE_1': ('Scale value 1 (tokens)', 'num_ctx to use above the first threshold.'),
+    'NUM_CTX_SCALE_THRESHOLD_2': ('Scale threshold 2 (tokens)', 'Second prompt estimate threshold above which NUM_CTX_SCALE_VALUE_2 applies.'),
+    'NUM_CTX_SCALE_VALUE_2': ('Scale value 2 (tokens)', 'num_ctx to use above the second threshold.'),
+    'FALLBACK_MIN_NUM_PREDICT': ('Minimum fallback num_predict', 'Lower bound when reducing num_predict after a limit error.'),
+    'FALLBACK_MIN_NUM_CTX': ('Minimum fallback num_ctx', 'Lower bound when reducing num_ctx after a limit error.'),
+    'RESPONSE_FILTER_ENABLED': ('Response filter enabled', 'Enables analysis of upstream responses.'),
+    'RESPONSE_FILTER_BLOCK': ('Block suspicious responses', 'If enabled discards the response and fails over; if disabled only logs an alert.'),
+    'RESPONSE_FILTER_QUARANTINE_SECONDS': ('Node quarantine (s)', 'Quarantine duration for a node that sent suspicious content.'),
+    'RESPONSE_FILTER_STREAM_PREFIX_CHARS': ('Streaming prefix to analyze (chars)', 'How many characters to buffer before sending chunks to the client.'),
+    'RESPONSE_FILTER_TERMS': ('Suspicious terms', 'Terms searched in responses (case-insensitive), one per line.'),
+    'RESPONSE_FILTER_REGEXES': ('Suspicious regexes', 'Regular expressions (one per line) searched in responses.'),
+    'RESPONSE_FILTER_MAX_CHARS': ('Max analyzed characters', 'Limit of text accumulated by the scanner per request.'),
+    'SMART_MIN_OLLAMA_VERSION': ('Minimum Ollama version', 'Minimum version required for models tagged in SMART_PULL_MODERN_TAGS.'),
+    'SMART_PULL_SMALL_PROFILE_GB': ('Small node profile (GB)', 'VRAM/model threshold below which a node is considered small.'),
+    'SMART_PULL_LARGE_PARAM_B': ('Large model (billions of params)', 'Above this parameter count the capacity filter is applied.'),
+    'SMART_PULL_OOM_PARAM_RATIO': ('OOM parameter ratio', 'Similarity ratio for historical OOMs.'),
+    'SMART_PULL_MODERN_TAGS': ('Modern model tags', 'Tags that require the minimum Ollama version.'),
+    'RETENTION_DAYS': ('Retention days', 'Days of retention for requests, attempts and alerts.'),
+    'REQUEST_CAP': ('requests row cap', 'Maximum number of rows kept in requests.'),
+    'ATTEMPT_CAP': ('request_attempts row cap', 'Maximum number of rows kept in request_attempts.'),
+    'STATUS_EVENT_CAP': ('node status event cap', 'Maximum number of rows kept in node_status_events.'),
+    'LIVE_WINDOW_SECONDS': ('Default live window (s)', 'Default window of the live dashboard.'),
+    'LIVE_WINDOW_MAX_SECONDS': ('Max live window (s)', 'Maximum requestable window for the live dashboard.'),
+    'HISTORY_DEFAULT_HOURS': ('Default history hours', 'Default range of the history dashboard.'),
+    'HISTORY_MAX_HOURS': ('Max history hours', 'Maximum requestable range for history.'),
+    'METRICS_WINDOW_SECONDS': ('Metrics window (s)', 'Rolling window used by the Prometheus /metrics endpoint.'),
+    'WORKER_CHECK_CONCURRENCY': ('Health check concurrency', 'Maximum number of node checks run in parallel.'),
+    'WORKER_HEALTH_LOOP_SECONDS': ('Health loop interval (s)', 'Pause between health check loop rounds.'),
+    'WORKER_CATALOG_INTERVAL_SECONDS': ('Catalog refresh interval (s)', 'Pause between model catalog refreshes.'),
+    'WORKER_RETENTION_INTERVAL_SECONDS': ('Retention interval (s)', 'Pause between retention cleanup runs.'),
+    'PULL_CONCURRENCY': ('Model pull concurrency', 'Maximum simultaneous pulls in the /api/models/pull request.'),
+    'IMPORT_CONCURRENCY': ('YAML import concurrency', 'Maximum nodes validated in parallel during YAML import.'),
+    'ZERO_SUCCESS_FAILURE_THRESHOLD': ('0% nodes threshold (failures)', 'Failures without successes beyond which a node is considered unreliable.'),
+    'SQLITE_SYNCHRONOUS': ('PRAGMA synchronous', 'SQLite durability level: OFF, NORMAL, FULL or EXTRA.'),
+    'SQLITE_BUSY_TIMEOUT_MS': ('busy_timeout (ms)', 'Maximum wait on database lock.'),
+    'SQLITE_CACHE_SIZE_KB': ('Writer page cache (KB)', 'Size of the writer connection cache (0 = SQLite default).'),
+    'SQLITE_WAL_AUTOCHECKPOINT': ('WAL autocheckpoint (pages)', 'Number of WAL pages before autocheckpoint (0 = disabled).'),
+    'SQLITE_READ_POOL_SIZE': ('Read pool connections', 'Number of dedicated read-only connections (1-8). Requires restart.'),
+    'SQLITE_READ_CACHE_SIZE_KB': ('Reader page cache (KB)', 'Cache size of read-only connections. Requires restart.'),
+    'GUBERLM_API_KEY': ('Inbound API key', 'Bearer key for the GuberLM APIs. Empty disables auth (env bootstrap key, if any, remains valid).'),
+    'LOG_LEVEL': ('Log level', 'Application log level.'),
+    'EWMA_ALPHA': ('EWMA factor', 'Weight of new samples in latency and tokens/s moving averages (0-1).'),
+    'FALLBACK_LIMIT_REDUCTION_RATIO': ('Fallback limit reduction', 'Fraction of the requested value used when reducing num_predict/num_ctx.'),
+    'TOKEN_CHARS_PER_TOKEN': ('Characters per token (estimate)', 'Divisor used to estimate tokens from prompt characters.'),
+    'IMAGE_TOKEN_ESTIMATE': ('Estimated tokens per image', 'Flat token estimate for each image in the prompt.'),
+    'API_REQUESTS_MAX_LIMIT': ('/api/requests max limit', 'Maximum value of the limit parameter on /api/requests.'),
+    'API_ALERTS_MAX_LIMIT': ('/api/alerts max limit', 'Maximum value of the limit parameter on /api/alerts.'),
+}
+for _s in SETTINGS:
+    _en = _SETTINGS_EN.get(_s['key'])
+    if _en:
+        _s['label_en'] = _en[0]
+        _s['description_en'] = _en[1]
+
 _SPECS = {s["key"]: s for s in SETTINGS}
 
 # Settings shown in the separate "Tuning" tab of the dashboard (internal /
@@ -409,79 +514,79 @@ def _validate_value(spec, value):
                 return True
             if low in ("0", "false", "no", "off"):
                 return False
-        raise SettingError(f"{key}: atteso un booleano (true/false)")
+        raise SettingError(f"{key}: expected a boolean (true/false)")
     if t == "int":
         if isinstance(value, bool):
-            raise SettingError(f"{key}: atteso un intero")
+            raise SettingError(f"{key}: expected an integer")
         if isinstance(value, int):
             out = value
         elif isinstance(value, float):
             if not math.isfinite(value) or not value.is_integer():
-                raise SettingError(f"{key}: atteso un intero")
+                raise SettingError(f"{key}: expected an integer")
             out = int(value)
         elif isinstance(value, str):
             try:
                 out = int(value.strip())
             except Exception:
-                raise SettingError(f"{key}: atteso un intero")
+                raise SettingError(f"{key}: expected an integer")
         else:
-            raise SettingError(f"{key}: atteso un intero")
+            raise SettingError(f"{key}: expected an integer")
     elif t == "float":
         if isinstance(value, bool):
-            raise SettingError(f"{key}: atteso un numero")
+            raise SettingError(f"{key}: expected a number")
         if isinstance(value, (int, float)):
             out = float(value)
         elif isinstance(value, str):
             try:
                 out = float(value.strip())
             except Exception:
-                raise SettingError(f"{key}: atteso un numero")
+                raise SettingError(f"{key}: expected a number")
         else:
-            raise SettingError(f"{key}: atteso un numero")
+            raise SettingError(f"{key}: expected a number")
         if not math.isfinite(out):
-            raise SettingError(f"{key}: atteso un numero finito")
+            raise SettingError(f"{key}: expected a finite number")
     elif t == "str":
         if not isinstance(value, str):
-            raise SettingError(f"{key}: atteso testo")
+            raise SettingError(f"{key}: expected a string")
         out = value.strip()
         if not out and not spec.get("allow_empty"):
-            raise SettingError(f"{key}: il valore non puo' essere vuoto")
+            raise SettingError(f"{key}: value cannot be empty")
         if len(out) > 512:
-            raise SettingError(f"{key}: testo troppo lungo (max 512 caratteri)")
+            raise SettingError(f"{key}: string too long (max 512 characters)")
         choices = spec.get("choices")
         if choices:
             canonical = {str(c).upper(): c for c in choices}
             matched = canonical.get(out.upper())
             if matched is None:
                 raise SettingError(
-                    f"{key}: valore non valido '{out}' (ammessi: {', '.join(choices)})")
+                    f"{key}: invalid value '{out}' (allowed: {', '.join(choices)})")
             out = matched
     elif t == "list":
         if not isinstance(value, (list, tuple)):
-            raise SettingError(f"{key}: attesa una lista di stringhe")
+            raise SettingError(f"{key}: expected a list of strings")
         out = []
         for item in value:
             if not isinstance(item, str):
-                raise SettingError(f"{key}: ogni elemento deve essere testo")
+                raise SettingError(f"{key}: each element must be a string")
             item = item.strip()
             if item:
                 out.append(item)
         if len(out) > spec.get("max_items", 500):
-            raise SettingError(f"{key}: troppi elementi (max {spec.get('max_items', 500)})")
+            raise SettingError(f"{key}: too many elements (max {spec.get('max_items', 500)})")
         if spec.get("regex"):
             for pat in out:
                 try:
                     re.compile(pat)
                 except re.error as exc:
-                    raise SettingError(f"{key}: regex non valida '{pat}': {exc}")
+                    raise SettingError(f"{key}: invalid regex '{pat}': {exc}")
     else:
-        raise SettingError(f"{key}: tipo sconosciuto")
+        raise SettingError(f"{key}: unknown type")
     lo = spec.get("min")
     hi = spec.get("max")
     if lo is not None and out < lo:
-        raise SettingError(f"{key}: valore minimo {lo}")
+        raise SettingError(f"{key}: minimum value {lo}")
     if hi is not None and out > hi:
-        raise SettingError(f"{key}: valore massimo {hi}")
+        raise SettingError(f"{key}: maximum value {hi}")
     return out
 
 
@@ -637,7 +742,9 @@ def describe(key):
         "type": spec["type"],
         "group": spec["group"],
         "label": spec["label"],
+        "label_en": spec.get("label_en", spec["label"]),
         "description": spec["description"],
+        "description_en": spec.get("description_en", spec["description"]),
         "min": spec.get("min"),
         "max": spec.get("max"),
         "env": list(spec["env"]),
@@ -775,7 +882,7 @@ def _validate_cross(overrides):
         hi = _effective_with(overrides, hi_key)
         if lo > hi:
             raise SettingError(
-                f"{label}: {lo_key} ({lo}) non puo' superare {hi_key} ({hi})")
+                f"{label}: {lo_key} ({lo}) cannot exceed {hi_key} ({hi})")
 
 
 async def update_settings(db, changes):
@@ -786,7 +893,7 @@ async def update_settings(db, changes):
     """
     global _VERSION
     if not isinstance(changes, dict):
-        raise SettingError("corpo non valido: atteso un oggetto chiave/valore")
+        raise SettingError("invalid body: expected a key/value object")
     if not changes:
         return []
     from . import database
@@ -796,7 +903,7 @@ async def update_settings(db, changes):
     for key, raw in changes.items():
         spec = _SPECS.get(key)
         if spec is None:
-            raise SettingError(f"impostazione sconosciuta: {key}")
+            raise SettingError(f"unknown setting: {key}")
         if raw is None:
             normalized[key] = None
             new_overrides.pop(key, None)
