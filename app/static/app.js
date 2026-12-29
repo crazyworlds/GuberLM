@@ -253,7 +253,7 @@ function app(){
           ta.remove();
         }catch(e){}
       }
-      if(ok) this.notify('Copiato: ' + (label || val), 'ok', 1800);
+      if(ok) this.notify('Copiato: ' + (label ? (window.trText ? window.trText(label) : label) : val), 'ok', 1800);
       else this.notify('Copia non riuscita', 'err', 2200);
     },
     initUI(){
@@ -1139,7 +1139,7 @@ function app(){
     },
     async startPull(){
       if(!this.pullModelName || this.pullRunning) return;
-      this.pullRunning = true; this.pullReport = "Avvio pull...\n";
+      this.pullRunning = true; this.pullReport = (window.trText ? window.trText("Avvio pull...\n") : "Avvio pull...\n");
       const out = [];
       const pushReport = () => { this.pullReport = out.join("\n"); };
       try{
