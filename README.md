@@ -18,7 +18,7 @@
 
 ```bash
 pip install -r requirements.txt
-uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
 Without `DATA_DIR`, the database is created at `<project>/data/guberlm.db`.
