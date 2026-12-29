@@ -1047,7 +1047,7 @@ def test_smart_pull_skips_small_capacity_node():
         summary = end["summary"]
         per = {n["node"]: n for n in summary["per_node"]}
         assert per["small-node"]["status"] == "skipped"
-        assert "capacità/VRAM stimata insufficiente" in per["small-node"]["reason"]
+        assert "estimated capacity/VRAM insufficient" in per["small-node"]["reason"]
         assert per["big-node"]["status"] == "completed"
         assert not any(p == "/api/pull" for p, _ in small_mock.calls)
         assert any(p == "/api/pull" for p, _ in big_mock.calls)
@@ -1081,8 +1081,8 @@ def test_smart_pull_skips_node_with_oom_history():
         assert summary["skipped"] == 1 and summary["ok"] == 0
         entry = summary["per_node"][0]
         assert entry["status"] == "skipped"
-        assert "capacità/VRAM stimata insufficiente" in entry["reason"]
-        assert "OOM precedente" in entry["reason"]
+        assert "estimated capacity/VRAM insufficient" in entry["reason"]
+        assert "previous OOM" in entry["reason"]
         assert summary["skipped_nodes"][0]["reason"] == entry["reason"]
         assert not any(p == "/api/pull" for p, _ in mock.calls)
 
@@ -1127,10 +1127,10 @@ def test_smart_pull_skips_when_observed_vram_peak_is_small():
         end = [e for e in _sse_events(r.text) if e["event"] == "end"][0]
         entry = end["summary"]["per_node"][0]
         assert entry["status"] == "skipped"
-        assert "capacità/VRAM stimata insufficiente" in entry["reason"]
-        assert "VRAM osservata" in entry["reason"]
-        assert "VRAM osservata" in entry["capacity"]
-        assert "VRAM osservata" in end["summary"]["skipped_nodes"][0]["capacity"]
+        assert "estimated capacity/VRAM insufficient" in entry["reason"]
+        assert "observed VRAM" in entry["reason"]
+        assert "observed VRAM" in entry["capacity"]
+        assert "observed VRAM" in end["summary"]["skipped_nodes"][0]["capacity"]
         assert not any(p == "/api/pull" for p, _ in mock.calls)
 
     run_test(_go)
@@ -1181,7 +1181,7 @@ def test_smart_pull_size_based_oom_check_uses_cluster_catalog():
         end = [e for e in _sse_events(r.text) if e["event"] == "end"][0]
         per = {n["node"]: n for n in end["summary"]["per_node"]}
         assert per["oom-node"]["status"] == "skipped"
-        assert "OOM precedente" in per["oom-node"]["reason"]
+        assert "previous OOM" in per["oom-node"]["reason"]
         assert not any(p == "/api/pull" for p, _ in oom_mock.calls)
         assert any(p == "/api/pull" for p, _ in other_mock.calls)
 

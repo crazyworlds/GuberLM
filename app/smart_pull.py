@@ -171,10 +171,10 @@ def capacity_summary(profile):
     parts = []
     max_known = profile.get("max_known_bytes")
     if max_known is not None:
-        parts.append(f"max noto {max_known / GIB:.1f} GB")
+        parts.append(f"max known {max_known / GIB:.1f} GB")
     observed = profile.get("observed_vram_bytes")
     if observed is not None:
-        parts.append(f"VRAM osservata {observed / GIB:.1f} GB")
+        parts.append(f"observed VRAM {observed / GIB:.1f} GB")
     oom_names = sorted({
         str(it.get("model")) for it in (profile.get("oom_models") or [])
         if it.get("model")
@@ -183,7 +183,7 @@ def capacity_summary(profile):
         shown = ", ".join(oom_names[:3])
         if len(oom_names) > 3:
             shown += f" (+{len(oom_names) - 3})"
-        parts.append(f"OOM storico: {shown}")
+        parts.append(f"historical OOM: {shown}")
     return ", ".join(parts) or None
 
 
@@ -208,14 +208,14 @@ async def check_capacity(db, node, model, profile=None):
                 oom_params = parse_params_b(oom_model)
                 if oom_params is not None and target_params >= oom_params * oom_param_ratio:
                     return False, (
-                        "capacità/VRAM stimata insufficiente "
-                        f"(OOM precedente su {oom_model})")
+                        "estimated capacity/VRAM insufficient "
+                        f"(previous OOM on {oom_model})")
                 if oom_params is None and target_params >= large_param_b:
                     return False, (
-                        "capacità/VRAM stimata insufficiente "
-                        f"(OOM precedente su {oom_model})")
+                        "estimated capacity/VRAM insufficient "
+                        f"(previous OOM on {oom_model})")
         elif any((it.get("model") or "") == model for it in oom_models):
-            return False, "capacità/VRAM stimata insufficiente (OOM precedente sul modello)"
+            return False, "estimated capacity/VRAM insufficient (previous OOM on the model)"
 
         # Size-based check using the target footprint known from other nodes.
         target_size = await cluster_model_size(db, model)
@@ -224,8 +224,8 @@ async def check_capacity(db, node, model, profile=None):
                 oom_size = item.get("size")
                 if oom_size and target_size >= oom_size * oom_param_ratio:
                     return False, (
-                        "capacità/VRAM stimata insufficiente "
-                        f"(OOM precedente su {item.get('model')})")
+                        "estimated capacity/VRAM insufficient "
+                        f"(previous OOM on {item.get('model')})")
 
     # Clearly small node profile trying to pull a large model (27B/30B/35B/70B+).
     # Count the empirical VRAM peak as evidence of capacity: a node that already
@@ -235,12 +235,12 @@ async def check_capacity(db, node, model, profile=None):
             and target_params is not None and target_params >= large_param_b):
         details = []
         if max_known is not None:
-            details.append(f"max noto {max_known / GIB:.1f} GB")
+            details.append(f"max known {max_known / GIB:.1f} GB")
         if observed_vram is not None:
-            details.append(f"VRAM osservata {observed_vram / GIB:.1f} GB")
-        details.append(f"modello ~{target_params:g}B")
+            details.append(f"observed VRAM {observed_vram / GIB:.1f} GB")
+        details.append(f"model ~{target_params:g}B")
         return False, (
-            "capacità/VRAM stimata insufficiente "
+             "estimated capacity/VRAM insufficient "
             f"({', '.join(details)})")
     return True, None
 

@@ -650,7 +650,7 @@ function app(){
         if(b.avg_latency_ms != null) s += ' · ' + Math.round(b.avg_latency_ms) + ' ms';
       }
       if(b.active_peak) s += ' · picco ' + b.active_peak + ' attive';
-      return s;
+      return window.trText ? window.trText(s) : s;
     },
     showChartTip(ev, b, metric){
       const rect = ev.currentTarget.getBoundingClientRect();
@@ -665,7 +665,7 @@ function app(){
     fmtTime(ts){ return ts ? new Date(ts*1000).toLocaleTimeString() : '—'; },
     fmtDateTime(ts){ return ts ? new Date(ts*1000).toLocaleString() : '—'; },
     fmtPct(v){ return v != null ? Math.round(v*100) + '%' : '—'; },
-    fmtNum(v){ if(v == null || isNaN(v)) return '0'; return Number(v).toLocaleString('it-IT'); },
+    fmtNum(v){ if(v == null || isNaN(v)) return '0'; return Number(v).toLocaleString(this.lang === 'en' ? 'en-US' : 'it-IT'); },
     formatBucket(s){ s = Number(s || 0); if(s < 60) return s + 's'; if(s < 3600) return (s/60) + 'm'; return (s/3600) + 'h'; },
     seriesMax(series){ const vals = (series || []).map(b => Number(b.requests || 0)); return Math.max(1, ...vals); },
     seriesHeight(v, max){ if(!v) return 0; return Math.max(2, Math.round((Number(v) / Math.max(1, Number(max || 1))) * 84)); },
@@ -675,7 +675,7 @@ function app(){
       if(b.completion_tokens) s += ' · ' + this.fmtNum(b.completion_tokens) + ' tok';
       if(b.avg_latency_ms != null) s += ' · ' + Math.round(b.avg_latency_ms) + ' ms';
       if(b.active_peak) s += ' · picco ' + b.active_peak + ' attive';
-      return s;
+      return window.trText ? window.trText(s) : s;
     },
     uptimeFill(p){ return p == null ? 0 : Math.round(Math.max(0, Math.min(1, Number(p))) * 100); },
     uptimeClass(p){
@@ -850,7 +850,8 @@ function app(){
         const st = this.modelOnNode(m, n);
         return st === 'present' || st === 'loaded';
       }).length;
-      return present + '/' + online.length + ' nodi';
+      var _c = present + '/' + online.length + ' nodi';
+      return window.trText ? window.trText(_c) : _c;
     },
     toggleMatrix(name){
       this.matrixExpanded = Object.assign({}, this.matrixExpanded, {[name]: !this.matrixExpanded[name]});

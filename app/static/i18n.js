@@ -723,6 +723,20 @@ window.I18N = {
     "Inserisci un prompt di test": "Enter a test prompt",
     "Errore lettura file": "File read error",
     "API key aggiornata: imposta la nuova API Key anche nel browser per continuare": "API key updated: also set the new API Key in the browser to continue",
+
+    "Declassa nodi 0%": "Downgrade 0% nodes",
+    "Elimina nodi 0%": "Delete 0% nodes",
+    "Elimina modello": "Delete model",
+    "Importa impostazioni": "Import settings",
+    "Rimuovi nodi offline": "Remove offline nodes",
+    "Rimuovi nodo": "Remove node",
+    "Rimuovi offline": "Remove offline",
+    "Elimina": "Delete",
+    "Importa": "Import",
+    "Rimuovi": "Remove",
+    "Errore nella lettura del file.": "Error reading the file.",
+    "Errore import: ": "Import error: ",
+    "Errore aggiunta nodo": "Error adding node",
     "Nodo ": "Node "
   };
   for (var k2 in extra) it2en[k2] = extra[k2];
@@ -738,6 +752,8 @@ window.I18N = {
       [/^Copiato: /, "Copied: "],
       [/^Riavvio necessario per: /, "Restart required for: "],
       [/^Errore: /, "Error: "],
+      [/ · picco (\d+) attive$/, " · peak $1 active"],
+      [/^(\d+)\/(\d+) nodi$/, "$1/$2 nodes"],
       [/^Errore export impostazioni: /, "Settings export error: "],
       [/^Errore import: /, "Import error: "],
       [/^Errore salvataggio priorità: /, "Priority save error: "],
@@ -753,8 +769,6 @@ window.I18N = {
       [/^Nodi declassati: /, "Nodes downgraded: "],
       [/^Nodi 0% eliminati: /, "0% nodes deleted: "],
       [/^Quarantena rilasciata per /, "Quarantine released for "],
-      [/^Impostazioni importate \(/, "Settings imported ("],
-      [/^File caricato: /, "File loaded: "],
       [/^Nodo "([^"]+)" abilitato$/, "Node \"$1\" enabled"],
       [/^Nodo "([^"]+)" disabilitato \(manutenzione\)$/, "Node \"$1\" disabled (maintenance)"],
       [/^API key aggiornata per /, "API key updated for "],
@@ -764,12 +778,11 @@ window.I18N = {
       [/^Declassare a priorità 10 tutti i nodi con almeno 3 fallimenti e 0 successi\?$/, "Downgrade to priority 10 all nodes with at least 3 failures and 0 successes?"],
       [/^Eliminare definitivamente tutti i nodi con almeno 3 fallimenti e 0 successi\?$/, "Permanently delete all nodes with at least 3 failures and 0 successes?"],
       [/^Rimuovere tutti i nodi attualmente offline\?$/, "Remove all currently offline nodes?"],
-      [/^Rimuovere il nodo "/, "Remove node \""],
-      [/^Eliminare il modello "/, "Delete model \""],
-      [/^Applicare /, "Apply "],
-      [/^ impostazioni dal file\? Le chiavi presenti sovrascrivono gli override attuali\.$/, " settings from file? Present keys override current overrides."],
-      [/^ caratteri\)\. Premi Importa\.$/, " characters). Press Import."],
-      [/^Impostazioni importate \(/, "Settings imported ("]
+      [/^Rimuovere il nodo "([^"]+)"\?$/, "Remove node \"$1\"?"],
+      [/^Eliminare il modello "([^"]+)" da tutti i nodi\?$/, "Delete model \"$1\" from all nodes?"],
+      [/^Applicare (\d+) impostazioni dal file\? Le chiavi presenti sovrascrivono gli override attuali\.$/, "Apply $1 settings from file? Present keys override current overrides."],
+      [/^File caricato: (.*) \((\d+) caratteri\)\. Premi Importa\.$/, "File loaded: $1 ($2 characters). Press Import."],
+      [/^Impostazioni importate \((\d+) modifiche\)$/, "Settings imported ($1 changes)"]
     ];
     for (var i=0;i<rules.length;i++){ if (rules[i][0].test(s)) return s.replace(rules[i][0], rules[i][1]); }
     return s;

@@ -472,9 +472,9 @@ _TUNING_KEYS = {
 
 # (lower_key, higher_key, human label) constraints checked after updates.
 _CROSS_RULES = (
-    ("CHECK_INTERVAL_MIN", "CHECK_INTERVAL_MAX", "Intervallo check"),
-    ("LIVE_WINDOW_SECONDS", "LIVE_WINDOW_MAX_SECONDS", "Finestra live"),
-    ("HISTORY_DEFAULT_HOURS", "HISTORY_MAX_HOURS", "Ore storico"),
+    ("CHECK_INTERVAL_MIN", "CHECK_INTERVAL_MAX", "Check interval"),
+    ("LIVE_WINDOW_SECONDS", "LIVE_WINDOW_MAX_SECONDS", "Live window"),
+    ("HISTORY_DEFAULT_HOURS", "HISTORY_MAX_HOURS", "History hours"),
 )
 
 _OVERRIDES = {}
