@@ -82,13 +82,13 @@ class Worker:
         client, own_client = ollama_client.get_persistent_client(
             self.app.state, node)
         timeout = self._probe_timeout(node)
+        prev_status = node.get("last_status")
         try:
             start = time.time()
             await ollama_client.version(client, timeout=timeout)
             latency = int((time.time() - start) * 1000)
             tags = await ollama_client.tags(client, timeout=timeout)
             now = time.time()
-            prev_status = node.get("last_status")
             # Resolve the catalog (may call /api/show) before opening the
             # SQLite write transaction so no network I/O holds the write lock.
             models = []
@@ -106,22 +106,47 @@ class Worker:
                     "modified_at": m.get("modified_at"),
                     "details_json": __import__("json").dumps(details),
                 })
-            self.app.state.catalog[int(node["id"])] = models
-            router = getattr(self.app.state, "router", None)
-            if router is not None:
-                router.clear_node_cooldown(int(node["id"]))
+        except Exception as exc:
+            fields = self._mark_offline(node, exc)
+            try:
+                async with database.write_transaction(db):
+                    await database.update_node(db, int(node["id"]), fields)
+                    try:
+                        await database.record_node_status(
+                            db, int(node["id"]), False, error=fields["last_error"],
+                            transition=(prev_status != "offline"),
+                            ts=fields["last_check"])
+                    except Exception:
+                        pass
+            except Exception as db_exc:
+                logger.warning("node %s: failed to persist offline state: %s",
+                               node.get("name") or node["id"],
+                               ollama_client.describe_error(db_exc))
+            finally:
+                if own_client:
+                    try:
+                        await client.aclose()
+                    except Exception:
+                        pass
+            return False
+
+        self.app.state.catalog[int(node["id"])] = models
+        router = getattr(self.app.state, "router", None)
+        if router is not None:
+            router.clear_node_cooldown(int(node["id"]))
+        node.update({
+            "online": True, "last_status": "online", "last_check": now,
+            "last_error": None, "latency_ms": latency,
+        })
+        if prev_status != "online":
+            model_catalog.clear_show_failure(node.get("url"))
+            logger.info("node %s online (%sms)", node.get("name") or node["id"], latency)
+        try:
             async with database.write_transaction(db):
                 await database.update_node(db, int(node["id"]), {
                     "last_status": "online", "last_check": now,
                     "last_error": None, "latency_ms": latency,
                 })
-                node.update({
-                    "online": True, "last_status": "online", "last_check": now,
-                    "last_error": None, "latency_ms": latency,
-                })
-                if prev_status != "online":
-                    model_catalog.clear_show_failure(node.get("url"))
-                    logger.info("node %s online (%sms)", node.get("name") or node["id"], latency)
                 try:
                     await database.record_node_status(
                         db, int(node["id"]), True, latency_ms=latency,
@@ -135,25 +160,18 @@ class Worker:
                         **node_metrics.summarize_node_memory(models, []))
                 except Exception:
                     pass
-            return True
-        except Exception as exc:
-            prev_status = node.get("last_status")
-            fields = self._mark_offline(node, exc)
-            async with database.write_transaction(db):
-                await database.update_node(db, int(node["id"]), fields)
-                try:
-                    await database.record_node_status(
-                        db, int(node["id"]), False, error=fields["last_error"],
-                        transition=(prev_status != "offline"), ts=fields["last_check"])
-                except Exception:
-                    pass
-            return False
+        except Exception as db_exc:
+            # A storage error must not turn a reachable node offline.
+            logger.warning("node %s: failed to persist online state: %s",
+                           node.get("name") or node["id"],
+                           ollama_client.describe_error(db_exc))
         finally:
             if own_client:
                 try:
                     await client.aclose()
                 except Exception:
                     pass
+        return True
 
     def _mark_offline(self, node, exc):
         now = time.time()
@@ -189,65 +207,75 @@ class Worker:
         client, own_client = ollama_client.get_persistent_client(
             self.app.state, node)
         timeout = self._probe_timeout(node)
+        prev_status = node.get("last_status")
         try:
-            tags = await ollama_client.tags(client, timeout=timeout)
-            models = []
-            for m in tags.get("models", []) or []:
-                details = m.get("details") or {}
-                kind = await model_catalog.classify_with_show(
-                    node.get("url"), m.get("name"), details,
-                    lambda name, _c=client, _t=timeout:
-                        ollama_client.show(_c, name, timeout=_t))
-                models.append({
-                    "name": m.get("name"),
-                    "kind": kind,
-                    "size": m.get("size"),
-                    "digest": m.get("digest"),
-                    "modified_at": m.get("modified_at"),
-                    "details_json": __import__("json").dumps(details),
-                })
-            self.app.state.catalog[int(node["id"])] = models
-            ps_models = []
             try:
-                ps = await ollama_client.ps(client, timeout=timeout)
-                ps_models = ps.get("models") or []
-                loaded = [m.get("name") for m in ps_models if m.get("name")]
-                self.app.state.ps[int(node["id"])] = loaded
-                if not isinstance(getattr(self.app.state, "ps_info", None), dict):
-                    self.app.state.ps_info = {}
-                self.app.state.ps_info[int(node["id"])] = {
-                    m.get("name"): m for m in ps_models if m.get("name")}
-            except Exception:
-                pass
-            async with database.write_transaction(db):
-                await database.upsert_node_models(db, int(node["id"]), models)
-                for m in ps_models:
-                    name = m.get("name")
-                    if not name:
-                        continue
-                    await database.set_model_loaded(
-                        db, int(node["id"]), name, 1,
-                        node_metrics.ps_vram_bytes(m))
+                tags = await ollama_client.tags(client, timeout=timeout)
+                models = []
+                for m in tags.get("models", []) or []:
+                    details = m.get("details") or {}
+                    kind = await model_catalog.classify_with_show(
+                        node.get("url"), m.get("name"), details,
+                        lambda name, _c=client, _t=timeout:
+                            ollama_client.show(_c, name, timeout=_t))
+                    models.append({
+                        "name": m.get("name"),
+                        "kind": kind,
+                        "size": m.get("size"),
+                        "digest": m.get("digest"),
+                        "modified_at": m.get("modified_at"),
+                        "details_json": __import__("json").dumps(details),
+                    })
+                ps_models = []
                 try:
-                    await database.record_node_metrics(
-                        db, int(node["id"]),
-                        **node_metrics.summarize_node_memory(models, ps_models))
+                    ps = await ollama_client.ps(client, timeout=timeout)
+                    ps_models = ps.get("models") or []
                 except Exception:
                     pass
-        except Exception as exc:
-            # Invalid HTML/JSON or unreachable node during discovery:
-            # mark it offline immediately and leave its old catalog untouched.
-            try:
-                prev_status = node.get("last_status")
+            except Exception as exc:
+                # Invalid HTML/JSON or unreachable node during discovery:
+                # mark it offline immediately and leave its old catalog untouched.
                 fields = self._mark_offline(node, exc)
+                try:
+                    async with database.write_transaction(db):
+                        await database.update_node(db, int(node["id"]), fields)
+                        if prev_status != "offline":
+                            await database.record_node_status(
+                                db, int(node["id"]), False, error=fields["last_error"],
+                                transition=True, ts=fields["last_check"])
+                except Exception as db_exc:
+                    logger.warning("node %s: failed to persist offline state: %s",
+                                   node.get("name") or node["id"],
+                                   ollama_client.describe_error(db_exc))
+                return
+
+            self.app.state.catalog[int(node["id"])] = models
+            loaded = [m.get("name") for m in ps_models if m.get("name")]
+            self.app.state.ps[int(node["id"])] = loaded
+            if not isinstance(getattr(self.app.state, "ps_info", None), dict):
+                self.app.state.ps_info = {}
+            self.app.state.ps_info[int(node["id"])] = {
+                m.get("name"): m for m in ps_models if m.get("name")}
+            try:
                 async with database.write_transaction(db):
-                    await database.update_node(db, int(node["id"]), fields)
-                    if prev_status != "offline":
-                        await database.record_node_status(
-                            db, int(node["id"]), False, error=fields["last_error"],
-                            transition=True, ts=fields["last_check"])
-            except Exception:
-                pass
+                    await database.upsert_node_models(db, int(node["id"]), models)
+                    for m in ps_models:
+                        name = m.get("name")
+                        if not name:
+                            continue
+                        await database.set_model_loaded(
+                            db, int(node["id"]), name, 1,
+                            node_metrics.ps_vram_bytes(m))
+                    try:
+                        await database.record_node_metrics(
+                            db, int(node["id"]),
+                            **node_metrics.summarize_node_memory(models, ps_models))
+                    except Exception:
+                        pass
+            except Exception as db_exc:
+                logger.warning("node %s: failed to persist catalog: %s",
+                               node.get("name") or node["id"],
+                               ollama_client.describe_error(db_exc))
         finally:
             if own_client:
                 try:

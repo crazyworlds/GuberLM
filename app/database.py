@@ -44,12 +44,24 @@ async def write_transaction(db):
     operations (request + attempts, node status + catalog + metrics, ...) emit
     a single SQLite commit instead of one per statement group.
     """
-    if _ACTIVE_TX.get() is db:
+    task = asyncio.current_task()
+    active = _ACTIVE_TX.get()
+    # Only the task that actually owns the transaction may join it; a child
+    # task inherits the contextvar value but must still respect the write lock.
+    if active is not None and active[0] is db and active[1] is task:
         yield db
         return
     async with _write_lock(db):
+        # Recover a connection left inside a transaction by a cancelled or
+        # interrupted BEGIN/COMMIT; otherwise every later write would fail with
+        # "cannot start a transaction within a transaction".
+        if getattr(db, "in_transaction", False):
+            try:
+                await db.rollback()
+            except Exception:
+                pass
         await db.execute("BEGIN IMMEDIATE")
-        token = _ACTIVE_TX.set(db)
+        token = _ACTIVE_TX.set((db, task))
         try:
             yield db
         except BaseException:
