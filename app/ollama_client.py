@@ -54,6 +54,30 @@ def get_persistent_client(state, node):
     return make_client(node), True
 
 
+def describe_error(exc):
+    """Readable error text, including the upstream response body when present."""
+    if isinstance(exc, httpx.HTTPStatusError) and exc.response is not None:
+        body = ""
+        try:
+            body = exc.response.text.strip()
+        except Exception:
+            body = ""
+        if body:
+            try:
+                obj = exc.response.json()
+                if isinstance(obj, dict):
+                    err = obj.get("error")
+                    if isinstance(err, str) and err.strip():
+                        body = err.strip()
+                    elif isinstance(err, dict) and err.get("message"):
+                        body = str(err["message"]).strip()
+            except Exception:
+                pass
+            return f"HTTP {exc.response.status_code}: {body[:400]}"
+    text = str(exc).strip()
+    return text or type(exc).__name__
+
+
 def _parse_json(r, path):
     try:
         return r.json()

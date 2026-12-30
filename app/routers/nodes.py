@@ -34,7 +34,7 @@ async def _validate_node(url, timeout=None, api_key=None, insecure_skip_verify=1
             pass
         raise HTTPException(
             status_code=400,
-            detail=f"node not reachable: {url} ({exc})")
+            detail=f"node not reachable: {url} ({ollama_client.describe_error(exc)})")
 
 
 async def _seed_node(app, node, client):
@@ -45,7 +45,7 @@ async def _seed_node(app, node, client):
         tags = await asyncio.wait_for(ollama_client.tags(client), timeout=timeout)
     except Exception as exc:
         now = time.time()
-        msg = str(exc)[:200]
+        msg = ollama_client.describe_error(exc)[:500]
         node.update({
             "online": False, "last_status": "offline", "last_check": now,
             "last_error": msg,

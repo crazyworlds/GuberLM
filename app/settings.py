@@ -776,6 +776,11 @@ def apply_log_level(configure=False):
             level=level,
             format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     logging.getLogger().setLevel(level)
+    # httpx logs every upstream call at INFO, which floods logs with polling
+    # noise. Keep it visible only when explicitly debugging.
+    upstream_level = logging.DEBUG if level <= logging.DEBUG else logging.WARNING
+    for noisy in ("httpx", "httpcore"):
+        logging.getLogger(noisy).setLevel(upstream_level)
 
 
 # ---------- persistence / updates ----------

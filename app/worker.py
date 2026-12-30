@@ -1,6 +1,9 @@
 import asyncio
+import logging
 import time
 from . import database, ollama_client, model_catalog, node_metrics, settings
+
+logger = logging.getLogger("guberlm.worker")
 
 
 class Worker:
@@ -116,6 +119,9 @@ class Worker:
                     "online": True, "last_status": "online", "last_check": now,
                     "last_error": None, "latency_ms": latency,
                 })
+                if prev_status != "online":
+                    model_catalog.clear_show_failure(node.get("url"))
+                    logger.info("node %s online (%sms)", node.get("name") or node["id"], latency)
                 try:
                     await database.record_node_status(
                         db, int(node["id"]), True, latency_ms=latency,
@@ -137,7 +143,7 @@ class Worker:
                 await database.update_node(db, int(node["id"]), fields)
                 try:
                     await database.record_node_status(
-                        db, int(node["id"]), False, error=str(exc),
+                        db, int(node["id"]), False, error=fields["last_error"],
                         transition=(prev_status != "offline"), ts=fields["last_check"])
                 except Exception:
                     pass
@@ -151,17 +157,24 @@ class Worker:
 
     def _mark_offline(self, node, exc):
         now = time.time()
-        msg = str(exc)[:200]
+        prev_status = node.get("last_status")
+        msg = ollama_client.describe_error(exc)[:500]
         node.update({
             "online": False, "last_status": "offline", "last_check": now,
             "last_error": msg,
         })
+        if prev_status != "offline":
+            logger.warning("node %s (%s) offline: %s",
+                           node.get("name") or node.get("id"),
+                           node.get("url") or "", msg)
         return {"last_status": "offline", "last_check": now, "last_error": msg}
 
     async def refresh_catalogs(self):
         db = self.app.state.db
+        # Offline nodes are handled by the health loop only; refreshing their
+        # catalog would just hammer a node that is already known to be down.
         nodes = [node for node in list(self.app.state.nodes or [])
-                 if node.get("enabled")]
+                 if node.get("enabled") and node.get("online")]
         sem = self._get_semaphore()
 
         async def _one(node):
@@ -231,7 +244,7 @@ class Worker:
                     await database.update_node(db, int(node["id"]), fields)
                     if prev_status != "offline":
                         await database.record_node_status(
-                            db, int(node["id"]), False, error=str(exc),
+                            db, int(node["id"]), False, error=fields["last_error"],
                             transition=True, ts=fields["last_check"])
             except Exception:
                 pass
