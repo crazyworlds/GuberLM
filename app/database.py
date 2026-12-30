@@ -60,7 +60,22 @@ async def write_transaction(db):
                 await db.rollback()
             except Exception:
                 pass
-        await db.execute("BEGIN IMMEDIATE")
+        # A cancelled task can leave a queued BEGIN ahead of ours (aiosqlite
+        # does not cancel queued operations). In that case BEGIN fails with
+        # "cannot start a transaction within a transaction": roll back the
+        # stale transaction and retry once while still holding the lock.
+        for attempt in range(2):
+            try:
+                await db.execute("BEGIN IMMEDIATE")
+                break
+            except sqlite3.OperationalError as exc:
+                if attempt == 0 and "within a transaction" in str(exc).lower():
+                    try:
+                        await db.rollback()
+                    except Exception:
+                        pass
+                    continue
+                raise
         token = _ACTIVE_TX.set((db, task))
         try:
             yield db
