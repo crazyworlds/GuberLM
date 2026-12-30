@@ -14,6 +14,25 @@ from . import database, settings
 logger = logging.getLogger("guberlm.response_filter")
 
 
+def has_patterns():
+    """True when the response filter has at least one usable term/regex."""
+    if not settings.get("RESPONSE_FILTER_ENABLED"):
+        return False
+    for term in settings.get("RESPONSE_FILTER_TERMS"):
+        if str(term).strip():
+            return True
+    for pat in settings.get("RESPONSE_FILTER_REGEXES"):
+        pat = str(pat)
+        if not pat:
+            continue
+        try:
+            re.compile(pat)
+        except re.error:
+            continue
+        return True
+    return False
+
+
 def extract_text_from_ollama_payload(obj):
     """Best-effort text extraction from native Ollama response/chunk JSON."""
     parts = []
@@ -57,12 +76,13 @@ class ResponseScanner:
             except re.error:
                 continue
         self.max_chars = max(1024, int(settings.get("RESPONSE_FILTER_MAX_CHARS")))
+        self.active = bool(self.terms or self.regexes)
         self.text = ""
         self.matches = []
         self._seen = set()
 
     def feed(self, text):
-        if not self.enabled or not isinstance(text, str) or not text:
+        if not self.enabled or not self.active or not isinstance(text, str) or not text:
             return
         try:
             remaining = self.max_chars - len(self.text)

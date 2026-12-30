@@ -562,8 +562,8 @@ async def open_upstream(state, *, model, path, payload, explicit_vals=None,
     router = state.router
     db = state.db
     explicit_vals = explicit_vals or {}
-    active_filter = bool(filter_response and settings.get("RESPONSE_FILTER_ENABLED")
-                         and settings.get("RESPONSE_FILTER_BLOCK"))
+    active_filter = bool(filter_response and settings.get("RESPONSE_FILTER_BLOCK")
+                         and filter_mod.has_patterns())
     started = time.time()
     attempts = 0
     attempts_log = []
