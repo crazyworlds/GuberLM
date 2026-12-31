@@ -578,6 +578,39 @@ def test_settings_migration_v4_preserves_overrides_and_seeds_defaults():
         assert settings.source("MAX_ATTEMPTS") == "db"
         assert settings.get("RETENTION_DAYS") == 7
         assert settings.source("RETENTION_DAYS") == "default"
-        assert await database.get_schema_version(app.main.app.state.db) == 5
+        assert await database.get_schema_version(app.main.app.state.db) == database.SCHEMA_VERSION
+
+    _run_test(_go, data_dir=directory)
+
+
+def test_settings_migration_v6_rebalances_defaults_and_preserves_overrides():
+    import sqlite3
+
+    directory = tempfile.mkdtemp(prefix="guberlm-test-")
+    db_path = os.path.join(directory, "guberlm.db")
+    con = sqlite3.connect(db_path)
+    con.executescript("""
+        CREATE TABLE app_settings_defaults (
+            key TEXT PRIMARY KEY,
+            value_json TEXT NOT NULL,
+            updated_at REAL
+        );
+        INSERT INTO app_settings_defaults (key, value_json, updated_at)
+        VALUES ('ROUTER_W_SUCCESS', '0.55', 1.0),
+               ('ROUTER_W_TTFT', '0.2', 1.0);
+        PRAGMA user_version = 5;
+    """)
+    con.commit()
+    con.close()
+
+    async def _go(c):
+        from app import database, settings
+        assert settings.get("ROUTER_W_SUCCESS") == 0.3
+        assert settings.get("ROUTER_W_TTFT") == 0.4
+        assert settings.get("ROUTER_MIN_SAMPLES") == 2
+        cur = await app.main.app.state.db.execute(
+            "SELECT COUNT(*) FROM app_settings_defaults")
+        assert int((await cur.fetchone())[0]) == len(settings.SETTINGS)
+        assert await database.get_schema_version(app.main.app.state.db) == database.SCHEMA_VERSION
 
     _run_test(_go, data_dir=directory)

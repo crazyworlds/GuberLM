@@ -287,6 +287,28 @@ def test_ps_endpoint():
     run_test(_go)
 
 
+def test_show_endpoint():
+    async def _go(c):
+        url, mock, _ = _mk(
+            models=chat_models(),
+            show_capabilities={PROBE_MODEL: ["completion", "tools"]},
+        )
+        await register_node(app.main.app, url)
+        r = await c.post("/api/show", json={"model": PROBE_MODEL, "name": ""})
+        assert r.status_code == 200
+        j = r.json()
+        assert j["name"] == PROBE_MODEL
+        assert "tools" in j["capabilities"]
+        calls = [b for p, b in mock.calls if p == "/api/show"]
+        assert calls and calls[-1]["model"] == PROBE_MODEL
+        assert calls[-1]["name"] == PROBE_MODEL
+        r = await c.post("/api/show", json={"model": "missing:latest"})
+        assert r.status_code == 404
+        assert "not found" in r.json()["error"]
+
+    run_test(_go)
+
+
 def test_openai_models():
     async def _go(c):
         url, mock, _ = _mk(models=chat_models())
@@ -1879,5 +1901,58 @@ def test_response_filter_blocks_when_no_alternative_node():
         assert sum(1 for path, _ in poison_mock.calls if path == "/api/chat") == 1
         nodes = (await c.get("/api/nodes")).json()["nodes"]
         assert [n for n in nodes if n["id"] == poison_id][0]["quarantined"] is True
+
+    run_test(_go)
+
+
+def test_ranking_uses_per_node_model_latency():
+    async def _go(c):
+        from app.router import build_candidates
+
+        url_fast, _, _ = _mk(models=chat_models())
+        url_slow, _, _ = _mk(models=chat_models())
+        fast_id = await register_node(app.main.app, url_fast, name="fast", priority=20)
+        slow_id = await register_node(app.main.app, url_slow, name="slow", priority=100)
+        state = app.main.app.state
+        router = state.router
+
+        # Fast pair for PROBE_MODEL, slow pair for llama3:chat, and vice versa.
+        for _ in range(2):
+            router.record_success(fast_id, PROBE_MODEL, ttft_ms=500, tps=40)
+            router.record_success(slow_id, PROBE_MODEL, ttft_ms=60000, tps=2)
+            router.record_success(fast_id, "llama3:chat", ttft_ms=60000, tps=2)
+            router.record_success(slow_id, "llama3:chat", ttft_ms=500, tps=40)
+
+        cands = build_candidates(router, state, PROBE_MODEL)
+        assert cands[0]["node_id"] == fast_id, "fast node/model pair must win over slower higher priority"
+
+        cands = build_candidates(router, state, "llama3:chat")
+        assert cands[0]["node_id"] == slow_id, "ranking must follow the requested model's pair stats"
+
+    run_test(_go)
+
+
+def test_ranking_unknown_does_not_beat_proven_fast_and_stale_expires():
+    async def _go(c):
+        from app.router import build_candidates
+
+        url_a, _, _ = _mk(models=chat_models())
+        url_b, _, _ = _mk(models=chat_models())
+        a_id = await register_node(app.main.app, url_a, name="known", priority=100)
+        b_id = await register_node(app.main.app, url_b, name="unknown", priority=100)
+        state = app.main.app.state
+        router = state.router
+
+        for _ in range(2):
+            router.record_success(a_id, PROBE_MODEL, ttft_ms=500, tps=40)
+            router.record_success(b_id, PROBE_MODEL, ttft_ms=4000, tps=12)
+
+        cands = build_candidates(router, state, PROBE_MODEL)
+        assert cands[0]["node_id"] == a_id
+
+        # If the known node's samples are stale, its latency stats are ignored.
+        router.stats[(a_id, PROBE_MODEL)]["updated_at"] = _time.time() - 999999
+        cands = build_candidates(router, state, PROBE_MODEL)
+        assert cands[0]["node_id"] == b_id
 
     run_test(_go)

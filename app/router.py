@@ -3,6 +3,7 @@
 import collections
 import copy
 import json
+import math
 import re
 import time
 
@@ -326,6 +327,7 @@ class Router:
             "successes": 0, "failures": 0, "ttft": None, "tps": None})
         st["successes"] += 1
         st["last_error"] = None
+        st["updated_at"] = time.time()
         alpha = settings.get("EWMA_ALPHA")
         keep = 1.0 - alpha
         if ttft_ms is not None:
@@ -337,79 +339,101 @@ class Router:
         st = self.stats.setdefault((node_id, model), {
             "successes": 0, "failures": 0, "ttft": None, "tps": None})
         st["failures"] += 1
+        st["updated_at"] = time.time()
         if error is not None:
             st["last_error"] = str(error)[:2000]
 
     def _success_score(self, node_id, model):
         st = self.stats.get((node_id, model))
-        s = st["successes"] if st else 0
-        f = st["failures"] if st else 0
-        # Laplace-smoothed, neutral 0.9 with no samples.
-        return (s + 9.0) / (s + f + 10.0)
+        s = st.get("successes", 0) if st else 0
+        f = st.get("failures", 0) if st else 0
+        prior = settings.get("ROUTER_SUCCESS_PRIOR")
+        neutral = settings.get("ROUTER_NEUTRAL_SUCCESS")
+        if prior <= 0:
+            return s / (s + f) if (s + f) else neutral
+        # Prior-smoothed rate: failures hurt early, successes saturate.
+        return (s + prior * neutral) / (s + f + prior)
 
     # ----- ranking -----
 
     def rank(self, candidates):
-        """Rank candidates per the priority / in-flight / VRAM policy.
+        """Rank candidates by per-(node, model) speed, reliability and load.
 
         Each candidate dict: priority, loaded, in_flight, success, tps, ttft,
-        node_id, url.
+        samples, updated_at, node_id, url.
+
+        Priority is a bounded bonus (ROUTER_W_PRIORITY), not a hard tier, so a
+        fast node can beat a slower higher-priority one unless the operator
+        raises the weight explicitly.
         """
         if not candidates:
             return []
-        if settings.get("PREFER_LOADED_ACROSS_PRIORITIES"):
-            loaded_free = [c for c in candidates
-                           if c.get("loaded") and c.get("in_flight", 0) == 0]
-            if loaded_free:
-                return self._sort_pool(loaded_free)
-
-        tiers = {}
-        for c in candidates:
-            tiers.setdefault(c["priority"], []).append(c)
-        tiers_desc = sorted(tiers.keys(), reverse=True)
-
-        chosen_prio = None
-        if settings.get("ALLOW_FREE_NODE_DOWNGRADE_ON_SATURATION"):
-            for p in tiers_desc:
-                if any(c.get("in_flight", 0) == 0 for c in tiers[p]):
-                    chosen_prio = p
-                    break
-        if chosen_prio is None:
-            chosen_prio = tiers_desc[0]
-        pool = tiers[chosen_prio]
-        free = [c for c in pool if c.get("in_flight", 0) == 0]
-        if free:
-            pool = free
-        return self._sort_pool(pool)
+        return self._sort_pool(candidates)
 
     def _sort_pool(self, pool):
-        tps_vals = [c["tps"] for c in pool if c.get("tps") is not None]
-        ttft_vals = [c["ttft"] for c in pool if c.get("ttft") is not None]
-
-        def norm_high(v, vals):
-            if v is None or not vals or max(vals) == min(vals):
-                return 0.5
-            return (v - min(vals)) / (max(vals) - min(vals))
-
-        def norm_low(v, vals):
-            if v is None or not vals or max(vals) == min(vals):
-                return 0.5
-            return (max(vals) - v) / (max(vals) - min(vals))
-
+        now = time.time()
         neutral_success = settings.get("ROUTER_NEUTRAL_SUCCESS")
         w_success = settings.get("ROUTER_W_SUCCESS")
         w_tps = settings.get("ROUTER_W_TPS")
         w_ttft = settings.get("ROUTER_W_TTFT")
+        w_priority = settings.get("ROUTER_W_PRIORITY")
+        loaded_bonus = settings.get("ROUTER_LOADED_BONUS")
+        inflight_penalty = settings.get("ROUTER_INFLIGHT_PENALTY")
+        unknown_speed = settings.get("ROUTER_UNKNOWN_SPEED")
+        min_samples = max(1, int(settings.get("ROUTER_MIN_SAMPLES")))
+        stats_ttl = int(settings.get("ROUTER_STATS_TTL_SECONDS"))
+        ttft_good = max(1.0, float(settings.get("ROUTER_TTFT_GOOD_MS")))
+        ttft_max = max(ttft_good + 1.0, float(settings.get("ROUTER_TTFT_MAX_MS")))
+        tps_target = max(0.1, float(settings.get("ROUTER_TPS_TARGET")))
+        ttft_log_span = math.log1p(ttft_max / ttft_good)
+        prefer_loaded = settings.get("PREFER_LOADED_ACROSS_PRIORITIES")
+        penalize_inflight = settings.get("ALLOW_FREE_NODE_DOWNGRADE_ON_SATURATION")
+        max_priority = max((max(0, int(c.get("priority") or 0)) for c in pool),
+                           default=0)
+
+        def ttft_score(ms):
+            if ms is None:
+                return None
+            if ms <= 0:
+                return 1.0
+            # Log scale from 1.0 at <= ttft_good to 0.0 at >= ttft_max.
+            raw = 1.0 - math.log1p(float(ms) / ttft_good) / ttft_log_span
+            return max(0.0, min(1.0, raw))
+
+        def tps_score(tps):
+            if tps is None or tps <= 0:
+                return None
+            return float(tps) / (float(tps) + tps_target)
+
+        def metric_term(c, measured):
+            if measured is None:
+                return unknown_speed
+            updated_at = c.get("updated_at")
+            if stats_ttl > 0 and updated_at is not None and now - updated_at > stats_ttl:
+                return unknown_speed
+            samples = c.get("samples")
+            if samples is None:
+                samples = 1 if (c.get("ttft") is not None or c.get("tps") is not None) else 0
+            trust = min(1.0, max(0.0, float(samples)) / min_samples)
+            return trust * measured + (1.0 - trust) * unknown_speed
 
         def score(c):
-            s = c.get("success", neutral_success)
-            return (w_success * s
-                    + w_tps * norm_high(c.get("tps"), tps_vals)
-                    + w_ttft * norm_low(c.get("ttft"), ttft_vals))
+            ttft_term = metric_term(c, ttft_score(c.get("ttft")))
+            tps_term = metric_term(c, tps_score(c.get("tps")))
+            total = (w_success * c.get("success", neutral_success)
+                     + w_tps * tps_term
+                     + w_ttft * ttft_term)
+            if c.get("loaded"):
+                total += 1.0 if prefer_loaded else loaded_bonus
+            priority = max(0, int(c.get("priority") or 0))
+            if w_priority and max_priority > 0:
+                total += w_priority * priority / max_priority
+            if penalize_inflight:
+                total -= inflight_penalty * c.get("in_flight", 0)
+            return total
 
         def sort_key(c):
-            loaded_bonus = 1 if (c.get("loaded") and c.get("in_flight", 0) == 0) else 0
-            return (-score(c), -loaded_bonus, c.get("in_flight", 0),
+            return (-score(c), c.get("in_flight", 0),
                     c.get("node_id", 0), c.get("url", ""))
 
         return sorted(pool, key=sort_key)
@@ -421,6 +445,7 @@ class Router:
             "successes": 0, "failures": 0, "ttft": None, "tps": None})
         alpha = settings.get("EWMA_ALPHA")
         keep = 1.0 - alpha
+        st["updated_at"] = time.time()
         st["tps"] = tps if st["tps"] is None else keep * st["tps"] + alpha * tps
 
     # ----- persistence helpers -----
@@ -467,6 +492,7 @@ class Router:
                 "ttft": r.get("ttft_ewma_ms"),
                 "tps": r.get("tokens_per_sec_ewma"),
                 "last_error": r.get("last_error"),
+                "updated_at": r.get("updated_at"),
             }
             if r.get("cooldown_until") and r["cooldown_until"] > now:
                 self.cooldowns[key] = r["cooldown_until"]
@@ -505,6 +531,8 @@ def build_candidates(router: Router, state, model: str, include_cooled: bool = F
             "success": router._success_score(nid, model),
             "tps": st.get("tps"),
             "ttft": st.get("ttft"),
+            "samples": int(st.get("successes") or 0) + int(st.get("failures") or 0),
+            "updated_at": st.get("updated_at"),
             "url": n.get("url", ""),
         })
     return router.rank(out)

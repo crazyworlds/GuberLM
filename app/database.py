@@ -268,7 +268,7 @@ async def _ensure_columns(db, table, columns):
 
 # Current SQLite schema version stored in PRAGMA user_version and mirrored in
 # schema_migrations. Bump this and append a migration when the schema changes.
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 
 async def _migration_v1_initial(db):
@@ -352,10 +352,20 @@ _INITIAL_SETTINGS_DEFAULTS = {
     "STRIP_THINK_BLOCKS": False,
     "STICKY_SESSIONS_ENABLED": False,
     "STICKY_SESSION_TTL_SECONDS": 1800,
-    "ROUTER_NEUTRAL_SUCCESS": 0.9,
-    "ROUTER_W_SUCCESS": 0.55,
-    "ROUTER_W_TPS": 0.25,
-    "ROUTER_W_TTFT": 0.2,
+    "ROUTER_NEUTRAL_SUCCESS": 0.5,
+    "ROUTER_SUCCESS_PRIOR": 2.0,
+    "ROUTER_W_SUCCESS": 0.3,
+    "ROUTER_W_TPS": 0.3,
+    "ROUTER_W_TTFT": 0.4,
+    "ROUTER_W_PRIORITY": 0.1,
+    "ROUTER_TTFT_GOOD_MS": 1000,
+    "ROUTER_TTFT_MAX_MS": 120000,
+    "ROUTER_TPS_TARGET": 10.0,
+    "ROUTER_UNKNOWN_SPEED": 0.3,
+    "ROUTER_MIN_SAMPLES": 2,
+    "ROUTER_STATS_TTL_SECONDS": 1800,
+    "ROUTER_LOADED_BONUS": 0.15,
+    "ROUTER_INFLIGHT_PENALTY": 0.25,
     "COOLDOWN_OOM_SECONDS": 300,
     "COOLDOWN_NETWORK_SECONDS": 20,
     "COOLDOWN_NODE_NETWORK_SECONDS": 10,
@@ -431,6 +441,27 @@ async def _migration_v5_settings_defaults(db):
             (key, json.dumps(value, ensure_ascii=False), now))
 
 
+async def _migration_v6_latency_ranking(db):
+    """Seed latency-first routing defaults and rebalance legacy weights."""
+    now = time.time()
+    rebalanced = {
+        "ROUTER_NEUTRAL_SUCCESS": (0.9, 0.5),
+        "ROUTER_W_SUCCESS": (0.55, 0.3),
+        "ROUTER_W_TPS": (0.25, 0.3),
+        "ROUTER_W_TTFT": (0.2, 0.4),
+    }
+    for key, (old, new) in rebalanced.items():
+        await db.execute(
+            """UPDATE app_settings_defaults SET value_json = ?, updated_at = ?
+               WHERE key = ? AND value_json = ?""",
+            (json.dumps(new), now, key, json.dumps(old)))
+    for key, value in _INITIAL_SETTINGS_DEFAULTS.items():
+        await db.execute(
+            """INSERT OR IGNORE INTO app_settings_defaults
+               (key, value_json, updated_at) VALUES (?, ?, ?)""",
+            (key, json.dumps(value, ensure_ascii=False), now))
+
+
 MIGRATIONS = (
     (1, "initial schema", _migration_v1_initial),
     (2, "record columns, node api_key and request_attempts.ts index",
@@ -438,6 +469,8 @@ MIGRATIONS = (
     (3, "app_settings table for runtime configuration", _migration_v3_app_settings),
     (4, "settings audit history table", _migration_v4_settings_history),
     (5, "initial settings defaults schema", _migration_v5_settings_defaults),
+    (6, "latency-first node/model routing defaults",
+     _migration_v6_latency_ranking),
 )
 
 
