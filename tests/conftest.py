@@ -104,6 +104,8 @@ class MockOllama:
         if denied is not None:
             return denied
         body = await request.json()
+        with self.lock:
+            self.calls.append(("/api/show", body))
         model = body.get("model", "")
         caps = self.show_capabilities.get(model, []) if isinstance(
             self.show_capabilities, dict) else self.show_capabilities

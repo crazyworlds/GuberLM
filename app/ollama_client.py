@@ -117,7 +117,8 @@ async def ps(client, timeout=None):
     return r.json()
 
 async def show(client, model, timeout=None):
-    r = await client.post("/api/show", json={"model": model},
+    payload = model if isinstance(model, dict) else {"model": model}
+    r = await client.post("/api/show", json=payload,
                           **_timeout_kwargs(timeout))
     r.raise_for_status()
     return r.json()

@@ -9,6 +9,7 @@ from fastapi.responses import StreamingResponse
 
 from .. import database, node_metrics, ollama_client, smart_pull, settings
 from .. import deps
+from .. import router as router_mod
 
 router = APIRouter()
 
@@ -118,6 +119,59 @@ async def api_ps(request: Request):
             })
     entries.sort(key=lambda e: (e["node"], e["model"]))
     return deps.json_response({"models": entries})
+
+
+# ---------- /api/show ----------
+
+@router.post("/api/show")
+async def api_show(request: Request):
+    """Proxy Ollama /api/show (needed by the CLI before `ollama run`)."""
+    app = request.app
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail={"error": "invalid JSON body"})
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail={"error": "invalid JSON body"})
+    model = body.get("model") or body.get("name")
+    if not model or not isinstance(model, str):
+        raise HTTPException(status_code=400, detail={"error": "model required"})
+
+    # Older Ollama servers only read "name", newer clients send both: forward both.
+    payload = dict(body)
+    payload["model"] = model
+    payload["name"] = model
+
+    online = [n for n in deps.nodes(app) if n.get("enabled") and n.get("online")]
+    if not online:
+        raise HTTPException(status_code=503, detail={"error": "no healthy node"})
+
+    candidates = router_mod.build_candidates(
+        app.state.router, app.state, model, include_cooled=True)
+    last_error = None
+    last_status = 404
+    for cand in candidates:
+        node = cand["node"]
+        client = deps.client_for(app, node)
+        timeout = int(node.get("check_timeout") or settings.get("CHECK_TIMEOUT_DEFAULT"))
+        try:
+            info = await asyncio.wait_for(
+                ollama_client.show(client, payload, timeout=timeout),
+                timeout=timeout + 1,
+            )
+            return deps.json_response(info)
+        except Exception as exc:
+            last_error = ollama_client.describe_error(exc)
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            if status == 404:
+                last_status = 404
+            elif isinstance(exc, asyncio.TimeoutError):
+                last_status = 504
+            else:
+                last_status = 502
+    if last_error and last_status != 404:
+        raise HTTPException(status_code=last_status, detail={"error": last_error})
+    raise HTTPException(status_code=404, detail={"error": f"model '{model}' not found"})
 
 
 # ---------- model kind override ----------
